@@ -7,7 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Chalk Talk">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#fbf8f2">
+<meta name="theme-color" content="#fbf8f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1d21" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -108,6 +109,8 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .rail hr{border-top:0;border-left:1px solid var(--line);width:auto;margin:0 2px}
 .rail>*{flex:none}
 }
+/* Home-screen app: iPadOS blurs a strip under the status bar, so drop the top bar below it */
+@media (display-mode:standalone){.top{padding-top:calc(env(safe-area-inset-top,0px) + 20px)}.app{padding-top:0}html{background:var(--bar)}}
 @media (max-width:520px){.top h1{display:none}.b{padding:0 8px}}
 </style>
 </head>
