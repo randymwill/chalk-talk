@@ -1,0 +1,16 @@
+{
+  "name": "Chalk Talk",
+  "short_name": "Chalk Talk",
+  "description": "Basketball play whiteboard for coaches: draw, move players, animate plays.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#efe9de",
+  "theme_color": "#fbf8f2",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
