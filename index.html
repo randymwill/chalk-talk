@@ -92,7 +92,7 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .hint input:focus::placeholder{color:transparent}
 .hint:focus-within{outline:3px solid var(--acc);outline-offset:1px}
 .rec{position:absolute;inset:0;background:rgba(10,12,15,.72);display:grid;place-items:center;z-index:9;padding:16px}
-.rec>div{background:var(--bar);border-radius:14px;padding:16px;display:grid;gap:12px;max-width:min(560px,100%);justify-items:center;text-align:center}
+.rec>div,.rec>form.ted{background:var(--bar);border-radius:14px;padding:16px;display:grid;gap:12px;max-width:min(560px,100%);justify-items:center;text-align:center}
 .rec canvas{width:100%;height:auto;border-radius:8px;max-height:55vh;object-fit:contain}
 .pres{grid-area:pres;display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bar);border-top:1px solid var(--line)}
 .pres[hidden]{display:none}
@@ -409,7 +409,7 @@ const pSync=x=>{x.label=pInit(x);return x};
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.sel=Object.assign({},S.sel,{[t.sport==='soccer'?'soccer':'bb']:id});S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='21';
+const VER='22';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -1129,7 +1129,7 @@ function selTeam(so){const T=sameSport(so),id=(S.sel||{})[so?'soccer':'bb'];retu
 let tedId=null;
 function teamEd(id,isNew){const t=S.teams.find(x=>x.id===id);if(!t)return;useTeam(id);tedId=id;let ov=$('#ted');if(!ov){ov=document.createElement('div');ov.id='ted';ov.className='rec';ov.style.position='fixed';ov.style.zIndex=45;document.body.appendChild(ov)}
   const so=teamSoc(t);
-  ov.innerHTML=`<div class="ted"><h2 style="margin:0;font-size:20px;display:flex;justify-content:space-between;align-items:center;width:100%">${isNew?'New':'Edit'} ${so?'soccer':'basketball'} team<button class="b go" data-tdone>Done</button></h2>
+  ov.innerHTML=`<form class="ted" id="tedf" autocomplete="off" onsubmit="return false"><h2 style="margin:0;font-size:20px;display:flex;justify-content:space-between;align-items:center;width:100%">${isNew?'New':'Edit'} ${so?'soccer':'basketball'} team<button class="b go" data-tdone>Done</button></h2>
   <label class="lbl">Team name<input type="text" id="tedn" maxlength="30" value="${esc(t.name)}" enterkeyhint="done"></label>
   <span class="lbl">Team color</span><div class="row">${COLS.map(c=>`<button class="sw" data-tcol="${c}" style="background:${cssBg(c)}" aria-pressed="${S.uc===c}" aria-label="${c===RBW?'Rainbow':'Color'}"></button>`).join('')}</div>
   <span class="lbl">Mascot</span><div class="mpick">${[['','None']].concat(Object.entries(MASCOTS).map(([k,v])=>[k,v[0]])).map(([k,n])=>`<button class="b" data-tmas="${k}" aria-pressed="${(t.mascot||'')===k}">${k?`<b class="masc" style="color:${solid(S.uc)}">${mascotSVG(k)}</b>`:''}${n}</button>`).join('')}</div>
@@ -1139,16 +1139,21 @@ function teamEd(id,isNew){const t=S.teams.find(x=>x.id===id);if(!t)return;useTea
   <button class="b" data-tedra>+ Add player</button>
   <span class="lbl" style="margin-top:8px">Share this team with another device or coach</span><label class="chk"><input type="checkbox" id="tedpl" checked>Include its plays (${plays().filter(x=>x.team===t.id).length})</label>
   <div class="row"><button class="b" data-tshare="link" style="flex:1">Send link</button><button class="b" data-tshare="code" style="flex:1">Copy code</button></div><textarea id="tedcode" hidden readonly></textarea>
-  ${sameSport(so).length>1?`<button class="b" data-teddel style="color:#e03131">Delete this team</button>`:''}</div>`;prepTeamShare(t);
-  const TF=[...ov.querySelectorAll('input[type=text]')];TF.forEach((x,k)=>x.setAttribute('enterkeyhint',k<TF.length-1?'next':'done'));
+  ${sameSport(so).length>1?`<button class="b" type="button" data-teddel style="color:#e03131">Delete this team</button>`:''}</form>`;prepTeamShare(t);
+  ov.querySelectorAll('button').forEach(b=>{b.type='button';if(b.closest('.plist'))b.tabIndex=-1});const TF=[...ov.querySelectorAll('input[type=text]')];TF.forEach((x,k)=>x.setAttribute('enterkeyhint',k<TF.length-1?'next':'done'));
   if(isNew){const n=ov.querySelector('#tedn');n.focus();n.select()}}
 function tedClose(){const ov=$('#ted');if(ov)ov.remove();tedId=null;save();if(!$('#home').hidden&&$('#home').querySelector('.gate'))showGate();else if(!$('#home').hidden)showHome();else if(!$('#game').hidden)gRender();else render()}
 document.addEventListener('input',e=>{if(!tedId||!e.target.closest('#ted'))return;const t=team(),id=e.target.id;
+  if(e.target.value.includes('\t')){e.target.value=e.target.value.replace(/\t/g,'');tedStep(e.target,false)}
   if(id==='tedn'){t.name=e.target.value||'Team';save()}else if(id.startsWith('tedr')){const m=/^tedr(\d+)_(\w+)$/.exec(id),x=m&&S.roster[+m[1]];if(x){x[m[2]]=e.target.value;pSync(x);const pv=$('#tedp'+m[1]);if(pv)pv.textContent=pName(x)+' · marker '+(pInit(x)||'?');save()}}clearTimeout(tpT);tpT=setTimeout(()=>prepTeamShare(team()),300)});
-/* Tab, Shift-Tab and Return walk the team editor's text fields in order: name, then each player's number, first, last, nickname */
-document.addEventListener('keydown',e=>{const el=e.target;if(!el.closest||!el.closest('#ted')||el.tagName!=='INPUT'||el.type!=='text')return;
-  if(e.key!=='Tab'&&e.key!=='Enter')return;if(e.isComposing)return;const F=[...document.querySelectorAll('#ted input[type=text]')],i=F.indexOf(el),j=i+(e.key==='Tab'&&e.shiftKey?-1:1);
-  e.preventDefault();if(j<0||j>=F.length){el.blur();return}F[j].focus();F[j].select&&F[j].select()});
+/* Tab, Shift-Tab and Return walk the team editor's text fields in order: name, then each player's number, first, last, nickname.
+   iPad hardware keyboards don't always deliver Tab the same way, so this listens early (capture), checks keyCode too,
+   and also catches a Tab that arrives as a typed tab character. */
+function tedStep(el,back){const F=[...document.querySelectorAll('#ted input[type=text]')],i=F.indexOf(el),j=i+(back?-1:1);if(i<0)return;if(j<0||j>=F.length){el.blur();return}F[j].focus();try{F[j].setSelectionRange(0,F[j].value.length)}catch(_){}}
+const tedIn=el=>el&&el.closest&&el.closest('#ted')&&el.tagName==='INPUT'&&el.type==='text';
+window.addEventListener('keydown',e=>{const el=e.target;if(!tedIn(el)||e.isComposing)return;const tab=e.key==='Tab'||e.keyCode===9,ent=e.key==='Enter'||e.keyCode===13;if(!tab&&!ent)return;
+  e.preventDefault();e.stopPropagation();tedStep(el,tab&&e.shiftKey)},true);
+window.addEventListener('beforeinput',e=>{if(tedIn(e.target)&&e.data==='\t'){e.preventDefault();tedStep(e.target,false)}},true);
 document.addEventListener('click',e=>{const b=e.target.closest('#ted button');if(!b)return;const d=b.dataset,t=team();
   if('tdone' in d){tedClose();return}
   if(d.tshare){shareTeam(d.tshare);return}
