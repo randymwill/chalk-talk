@@ -11,7 +11,8 @@ Draw plays with an Apple Pencil or your finger, move player markers, and animate
 
 ## Coaching features
 
-- **Start page**: each sport shows its teams as buttons. Tap one to select it, tap + Add team for a new one, or Edit to change the name, color, roster (and soccer field size). Each player has first name, last name, uniform number and nickname; whiteboard markers show initials and Game Day shows first name, initials or nickname, chosen per player. Then tap Whiteboard or Game Day. A game in progress shows at the top with a Resume button.
+- **Start page**: each sport shows its teams as buttons. Tap one to select it, tap + Add team for a new one, or Edit to change the name, color (including Rainbow), mascot (Unicorn, Knight or Mustang), roster (and soccer field size). Each player has first name, last name, uniform number and nickname; whiteboard markers show initials and Game Day shows first name, initials or nickname, chosen per player. Then tap Whiteboard or Game Day. A game in progress shows at the top with a Resume button.
+- **Past games** in Game Day can be opened, archived (hidden under Show archived games) or deleted.
 - **Game Day setup** (per team): opponent, halves or quarters, period length, and for soccer how many play on the field (7, 9 or 11). The roster can be edited right there, and past games are listed.
 - **Soccer**: each sport has its own teams, plays and samples. Soccer teams get a grass field, full or half, sized for 11 v 11, 9 v 9 or 7 v 7 with build-out lines on the small-sided fields, goalkeepers shown as square markers, formations (4-4-2, 4-3-3, 3-3-2, 2-3-1 and more), soccer sample plays and a game board with goals, halves and playing time.
 - **Teams**: several teams, each with its own roster, color and plays. Copy a play to another team from the Playbook.
