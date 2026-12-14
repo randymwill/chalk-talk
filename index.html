@@ -291,7 +291,7 @@ function loadS(o){o=o||{};if(o.oc&&!o.uc){o.uc=o.oc;o.tc=o.dc}if(!o.roster)o.ros
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='10';
+const VER='11';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -746,9 +746,11 @@ window.addEventListener('hashchange',takeLink);
 let G=store.get('bbw.game'),gHist=[],gPend=null,gAdj=false,gTick=0,gSaved=0;
 const gSave=()=>store.set('bbw.game',G);
 const mmss=t=>{t=Math.max(0,Math.ceil(t-1e-6));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
-const perName=n=>n<=4?'Q'+n:'OT'+(n>4?n-4:'');
-const tfKey=n=>String(Math.min(n,4));
-function gNew(){const t=team();G={id:nid(),team:t.id,tname:t.name,opp:'',date:Date.now(),per:1,len:480,ot:240,clock:480,run:false,last:0,us:0,them:0,usF:{},themF:{},on:[],ros:t.roster.filter(x=>x.label.trim()).map(x=>({id:x.id,label:x.label.trim()})),pl:{}};G.ros.forEach(x=>G.pl[x.id]={pts:0,f:0,sec:0});gHist=[];gSave()}
+const npOf=g=>g&&g.np===2?2:4;
+const perName=(n,g)=>{g=g||G;const np=npOf(g);return n<=np?(np===2?'H':'Q')+n:'OT'+(n-np>1?n-np:'')};
+const bonusAt=f=>npOf(G)===2?(f>=10?'double bonus':f>=7?'bonus':''):(f>=5?'bonus':'');
+const tfKey=n=>String(Math.min(n,npOf(G)));
+function gNew(){const t=team();G={id:nid(),team:t.id,tname:t.name,opp:'',date:Date.now(),np:S.gnp===2?2:4,per:1,len:S.glen||(S.gnp===2?960:480),ot:240,clock:S.glen||(S.gnp===2?960:480),run:false,last:0,us:0,them:0,usF:{},themF:{},on:[],ros:t.roster.filter(x=>x.label.trim()).map(x=>({id:x.id,label:x.label.trim()})),pl:{}};G.ros.forEach(x=>G.pl[x.id]={pts:0,f:0,sec:0});gHist=[];gSave()}
 function gDo(fn){gHist.push(JSON.stringify(G));if(gHist.length>200)gHist.shift();fn();gSave();gRender()}
 function gUpdate(){if(!G||!G.run)return;const now=Date.now();let dt=(now-G.last)/1000;G.last=now;if(dt<=0)return;dt=Math.min(dt,G.clock);G.clock-=dt;G.on.forEach(id=>{if(G.pl[id])G.pl[id].sec+=dt});
   if(G.clock<=0){G.clock=0;G.run=false;gSave();if(!$('#game').hidden)gRender();toast('End of '+perName(G.per));return}
@@ -769,18 +771,18 @@ function gRender(){if(!G||$('#game').hidden)return;gUpdate();
   else if(!G.ros.length)hint='<b>Add players to the roster in Settings, then start a new game.</b>';
   else if(G.on.length<5)hint=`<b>Tap ${5-G.on.length} more player${G.on.length===4?'':'s'} to put them on the court.</b>`;
   else hint='<span class="lbl">Tap a player to sub. Score buttons ask who scored.</span>';
-  const adj=gAdj?`<div class="row gadj">${[-60,-10,-1,1,10,60].map(d=>`<button class="b" data-gclk="${d}">${d>0?'+':'−'}${Math.abs(d)>=60?'1:00':'0:'+String(Math.abs(d)).padStart(2,'0')}</button>`).join('')}</div><div class="row gadj"><span class="lbl">Quarter length</span>${[6,7,8].map(m=>`<button class="b" data-glen="${m}" aria-pressed="${G.len===m*60}">${m} min</button>`).join('')}</div>`:'';
+  const adj=gAdj?`<div class="row gadj">${[-60,-10,-1,1,10,60].map(d=>`<button class="b" data-gclk="${d}">${d>0?'+':'−'}${Math.abs(d)>=60?'1:00':'0:'+String(Math.abs(d)).padStart(2,'0')}</button>`).join('')}</div><div class="row gadj"><span class="lbl">Game has</span><div class="seg"><button class="b" data-gfmt="4" aria-pressed="${npOf(G)===4}">4 quarters</button><button class="b" data-gfmt="2" aria-pressed="${npOf(G)===2}">2 halves</button></div></div><div class="row gadj"><span class="lbl">${npOf(G)===2?'Half':'Quarter'} length</span>${(npOf(G)===2?[14,16,18,20]:[6,7,8]).map(m=>`<button class="b" data-glen="${m}" aria-pressed="${G.len===m*60}">${m} min</button>`).join('')}</div>`:'';
   $('#game').innerHTML=`<div class="gw"><div class="gtop"><button class="b" data-gexit>${ic('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>')}Home</button><b class="gt">${esc(G.tname)} vs</b><input id="gopp" type="text" maxlength="30" placeholder="Opponent" value="${esc(G.opp)}" enterkeyhint="done"><span style="flex:1"></span><button class="b" data-gundo ${gHist.length?'':'disabled'}>${ic('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}Undo</button><button class="b" data-gbox>Box score</button><button class="b" data-gend>End game</button></div>
-  <div class="gsb"><div class="gside"><span class="gname">${esc(G.tname)}</span><span class="gscore">${G.us}</span><div class="row">${[1,2,3].map(n=>`<button class="b gbig" data-gus="${n}">+${n}</button>`).join('')}</div><span class="lbl">Team fouls ${uf}${uf>=5?' · they’re in the bonus':''}</span></div>
+  <div class="gsb"><div class="gside"><span class="gname">${esc(G.tname)}</span><span class="gscore">${G.us}</span><div class="row">${[1,2,3].map(n=>`<button class="b gbig" data-gus="${n}">+${n}</button>`).join('')}</div><span class="lbl">Team fouls ${uf}${bonusAt(uf)?' · they’re in the '+bonusAt(uf):''}</span></div>
   <div class="gmid"><div class="row"><button class="b" data-gper="-1" aria-label="Previous period">${ic('<path d="M15 5l-7 7 7 7"/>')}</button><b class="gpn">${perName(G.per)}</b><button class="b" data-gper="1" aria-label="Next period">${ic('<path d="M9 5l7 7-7 7"/>')}</button></div><span class="gclock${G.run?' run':''}" id="gClock">${mmss(G.clock)}</span><div class="row"><button class="b ${G.run?'':'go'} gbig" data-grun style="min-width:120px">${G.run?'Stop clock':'Start clock'}</button><button class="b" data-gadj aria-pressed="${gAdj}">Adjust</button></div>${adj}</div>
-  <div class="gside"><span class="gname">${esc(G.opp||'Opponent')}</span><span class="gscore">${G.them}</span><div class="row">${[1,2,3].map(n=>`<button class="b gbig" data-gthem="${n}">+${n}</button>`).join('')}<button class="b" data-gthem="-1">−1</button></div><span class="lbl">Team fouls ${tf}${tf>=5?' · we’re in the bonus':''} <button class="b" data-gtf="1">+F</button><button class="b" data-gtf="-1">−F</button></span></div></div>
+  <div class="gside"><span class="gname">${esc(G.opp||'Opponent')}</span><span class="gscore">${G.them}</span><div class="row">${[1,2,3].map(n=>`<button class="b gbig" data-gthem="${n}">+${n}</button>`).join('')}<button class="b" data-gthem="-1">−1</button></div><span class="lbl">Team fouls ${tf}${bonusAt(tf)?' · we’re in the '+bonusAt(tf):''} <button class="b" data-gtf="1">+F</button><button class="b" data-gtf="-1">−F</button></span></div></div>
   <div class="ghint">${hint}</div>
   <h2>On the court</h2><div class="gpl">${onP.map(card).join('')||'<p class="empty">Nobody yet.</p>'}</div>
   <h2>Bench</h2><div class="gpl">${bench.map(card).join('')||'<p class="empty">Everyone is on the court.</p>'}</div></div>`;
 }
-function gBoxText(g){const r=g.ros.map(x=>{const p=g.pl[x.id];return `${x.label}: ${mmss(p.sec)} min, ${p.pts} pts, ${p.f} fouls`});return `${g.tname} ${g.us}, ${g.opp||'Opponent'} ${g.them}${g.done?' (final)':' ('+perName(g.per)+' '+mmss(g.clock)+')'}\n${new Date(g.date).toLocaleDateString()}\n\n${r.join('\n')}`}
+function gBoxText(g){const r=g.ros.map(x=>{const p=g.pl[x.id];return `${x.label}: ${mmss(p.sec)} min, ${p.pts} pts, ${p.f} fouls`});return `${g.tname} ${g.us}, ${g.opp||'Opponent'} ${g.them}${g.done?' (final)':' ('+perName(g.per,g)+' '+mmss(g.clock)+')'}\n${new Date(g.date).toLocaleDateString()}\n\n${r.join('\n')}`}
 function gBox(g){const ov=document.createElement('div');ov.className='rec';ov.style.position='fixed';ov.style.zIndex=40;
-  ov.innerHTML=`<div style="justify-items:stretch;text-align:left;width:min(520px,100%)"><b style="font-size:19px">${esc(g.tname)} ${g.us}, ${esc(g.opp||'Opponent')} ${g.them}</b><span class="lbl">${new Date(g.date).toLocaleDateString()} · ${g.done?'Final':perName(g.per)+' '+mmss(g.clock)}</span><table class="gbx"><tr><th>Player</th><th>Min</th><th>Pts</th><th>Fouls</th></tr>${g.ros.map(x=>{const p=g.pl[x.id];return `<tr><td>${esc(x.label)}</td><td>${mmss(p.sec)}</td><td>${p.pts}</td><td>${p.f}</td></tr>`}).join('')}<tr><td><b>Team</b></td><td></td><td><b>${g.us}</b></td><td><b>${g.ros.reduce((a,x)=>a+g.pl[x.id].f,0)}</b></td></tr></table><div class="row"><button class="b go" data-bshare>Share</button><button class="b" data-bx>Close</button></div></div>`;
+  ov.innerHTML=`<div style="justify-items:stretch;text-align:left;width:min(520px,100%)"><b style="font-size:19px">${esc(g.tname)} ${g.us}, ${esc(g.opp||'Opponent')} ${g.them}</b><span class="lbl">${new Date(g.date).toLocaleDateString()} · ${g.done?'Final':perName(g.per,g)+' '+mmss(g.clock)}</span><table class="gbx"><tr><th>Player</th><th>Min</th><th>Pts</th><th>Fouls</th></tr>${g.ros.map(x=>{const p=g.pl[x.id];return `<tr><td>${esc(x.label)}</td><td>${mmss(p.sec)}</td><td>${p.pts}</td><td>${p.f}</td></tr>`}).join('')}<tr><td><b>Team</b></td><td></td><td><b>${g.us}</b></td><td><b>${g.ros.reduce((a,x)=>a+g.pl[x.id].f,0)}</b></td></tr></table><div class="row"><button class="b go" data-bshare>Share</button><button class="b" data-bx>Close</button></div></div>`;
   document.body.appendChild(ov);ov.querySelector('[data-bx]').onclick=()=>ov.remove();
   ov.querySelector('[data-bshare]').onclick=()=>{const t=gBoxText(g);if(navigator.share)navigator.share({title:'Box score',text:t}).catch(()=>{});else(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Box score copied'),()=>toast('Couldn’t copy'))}}
 function gameHome(){const past=(store.get('bbw.games')||[]).filter(g=>g.team===S.tid);
@@ -795,9 +797,10 @@ $('#game').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if('gcancel' in d){gPend=null;gRender();return}
   if('grun' in d){gRun(!G.run);return}
   if('gadj' in d){gAdj=!gAdj;gRender();return}
-  if(d.gclk){gUpdate();G.clock=Math.max(0,Math.min(G.per<=4?G.len:G.ot,G.clock+ +d.gclk));gSave();gRender();return}
-  if(d.glen){const was=G.len;G.len=+d.glen*60;if(G.per<=4&&!G.run&&G.clock===was)G.clock=G.len;gSave();gRender();return}
-  if(d.gper){const n=G.per+ +d.gper;if(n<1)return;gDo(()=>{gUpdate();G.run=false;G.per=n;G.clock=n<=4?G.len:G.ot});return}
+  if(d.gclk){gUpdate();G.clock=Math.max(0,Math.min(G.per<=npOf(G)?G.len:G.ot,G.clock+ +d.gclk));gSave();gRender();return}
+  if(d.gfmt){const np=+d.gfmt;if(np===npOf(G))return;const fresh=G.per===1&&!G.run&&G.clock===G.len;G.np=np;S.gnp=np;G.len=np===2?960:480;S.glen=G.len;store.set('bbw.set',S);if(G.per>np+1)G.per=np+1;if(fresh||G.per===1&&!G.run)G.clock=G.len;G.usF={};G.themF={};gSave();gRender();return}
+  if(d.glen){const was=G.len;G.len=+d.glen*60;if(G.per<=npOf(G)&&!G.run&&G.clock===was)G.clock=G.len;S.glen=G.len;store.set('bbw.set',S);gSave();gRender();return}
+  if(d.gper){const n=G.per+ +d.gper;if(n<1)return;gDo(()=>{gUpdate();G.run=false;G.per=n;G.clock=n<=npOf(G)?G.len:G.ot});return}
   if(d.gus){if(!G.on.length){gDo(()=>{G.us+= +d.gus})}else{gPend={k:'score',n:+d.gus};gRender()}return}
   if(d.gsc!==undefined){const n=gPend.n;gPend=null;gDo(()=>{G.us+=n;if(d.gsc&&G.pl[d.gsc])G.pl[d.gsc].pts+=n});return}
   if(d.gthem){gDo(()=>{G.them=Math.max(0,G.them+ +d.gthem)});return}
