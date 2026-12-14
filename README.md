@@ -9,6 +9,13 @@ Draw plays with an Apple Pencil or your finger, move player markers, and animate
 2. Tap Share, then **Add to Home Screen**.
 3. Open Chalk Talk from its icon. It runs full screen and works offline after the first visit.
 
+## Coaching features
+
+- **Sample plays** (Playbook → Sample plays): Horns, 1-4 high, 5-out motion, Flex, pick and roll, give and go, box and sideline inbounds, 2-3 and 1-3-1 zones, man help side, 1-2-1-1 press and press break. Change one and your own copy saves to My plays.
+- **Walk through**: full-screen court with big Back and Next buttons. Tap the court or Next to animate one step at a time during a timeout.
+- **Path trails**: players leave a faint trail while a play runs (turn off in Settings).
+- **Play sheet**: Playbook → Print or PDF, or Share as picture, for practice handouts.
+
 Plays are saved on each device. Use **Playbook → Copy play code** to move a play to another device.
 
 ## Files
