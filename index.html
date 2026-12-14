@@ -291,7 +291,7 @@ function loadS(o){o=o||{};if(o.oc&&!o.uc){o.uc=o.oc;o.tc=o.dc}if(!o.roster)o.ros
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='11';
+const VER='12';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -750,7 +750,10 @@ const npOf=g=>g&&g.np===2?2:4;
 const perName=(n,g)=>{g=g||G;const np=npOf(g);return n<=np?(np===2?'H':'Q')+n:'OT'+(n-np>1?n-np:'')};
 const bonusAt=f=>npOf(G)===2?(f>=10?'double bonus':f>=7?'bonus':''):(f>=5?'bonus':'');
 const tfKey=n=>String(Math.min(n,npOf(G)));
-function gNew(){const t=team();G={id:nid(),team:t.id,tname:t.name,opp:'',date:Date.now(),np:S.gnp===2?2:4,per:1,len:S.glen||(S.gnp===2?960:480),ot:240,clock:S.glen||(S.gnp===2?960:480),run:false,last:0,us:0,them:0,usF:{},themF:{},on:[],ros:t.roster.filter(x=>x.label.trim()).map(x=>({id:x.id,label:x.label.trim()})),pl:{}};G.ros.forEach(x=>G.pl[x.id]={pts:0,f:0,sec:0});gHist=[];gSave()}
+function gNew(){const t=team();G={id:nid(),team:t.id,tname:t.name,opp:'',date:Date.now(),np:S.gnp===2?2:4,per:1,len:S.glen||(S.gnp===2?960:480),ot:240,clock:S.glen||(S.gnp===2?960:480),run:false,last:0,us:0,them:0,usF:{},themF:{},on:[],ros:[],pl:{}};gSyncRoster();gHist=[];gSave()}
+function gSyncRoster(){if(!G)return;const t=S.teams.find(x=>x.id===G.team)||team(),src=t.roster||[],ids=new Set(src.map(x=>x.id));
+  const keep=G.ros.filter(x=>!ids.has(x.id)&&(G.on.includes(x.id)||(G.pl[x.id]&&(G.pl[x.id].pts||G.pl[x.id].f||G.pl[x.id].sec>1))));
+  G.ros=src.map((x,i)=>({id:x.id,label:x.label.trim()||'#'+(i+1)})).concat(keep);G.ros.forEach(x=>{if(!G.pl[x.id])G.pl[x.id]={pts:0,f:0,sec:0}});G.tname=t.name}
 function gDo(fn){gHist.push(JSON.stringify(G));if(gHist.length>200)gHist.shift();fn();gSave();gRender()}
 function gUpdate(){if(!G||!G.run)return;const now=Date.now();let dt=(now-G.last)/1000;G.last=now;if(dt<=0)return;dt=Math.min(dt,G.clock);G.clock-=dt;G.on.forEach(id=>{if(G.pl[id])G.pl[id].sec+=dt});
   if(G.clock<=0){G.clock=0;G.run=false;gSave();if(!$('#game').hidden)gRender();toast('End of '+perName(G.per));return}
@@ -759,7 +762,7 @@ function gUpdate(){if(!G||!G.run)return;const now=Date.now();let dt=(now-G.last)
 function gRun(on){if(on){if(G.clock<=0){toast('Clock is at 0:00. Go to the next period.');return}G.last=Date.now();G.run=true;clearInterval(gTick);gTick=setInterval(gUpdate,250)}else{gUpdate();G.run=false}gSave();gRender()}
 function showGame(){if(!G)gNew();closeSheets();$('#game').hidden=false;$('#home').hidden=true;if(G.run){clearInterval(gTick);gTick=setInterval(gUpdate,250)}gRender()}
 function gBonus(f){return f>=5?' · bonus':''}
-function gRender(){if(!G||$('#game').hidden)return;gUpdate();
+function gRender(){if(!G||$('#game').hidden)return;gUpdate();gSyncRoster();
   const k=tfKey(G.per),uf=G.usF[k]||0,tf=G.themF[k]||0,lab=id=>(G.ros.find(x=>x.id===id)||{label:'?'}).label;
   const card=x=>{const p=G.pl[x.id],on=G.on.includes(x.id),out=p.f>=5,pend=gPend&&(gPend.id===x.id);
     return `<div class="gp${on?' on':''}${out?' fo':''}${pend?' pend':''}"><button class="gpb" data-gp="${x.id}"><span class="gl">${esc(x.label)}</span><span class="gm"><span data-min="${x.id}">${mmss(p.sec)}</span> min · ${p.pts} pts</span></button><div class="gfr"><span class="gfd" aria-label="${p.f} fouls">${[1,2,3,4,5].map(i=>`<i class="${i<=p.f?'x':''}"></i>`).join('')}</span><button class="b gfb" data-gfoul="${x.id}">+ Foul</button></div>${out?'<span class="gfo">Fouled out</span>':''}</div>`};
