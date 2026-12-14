@@ -248,11 +248,12 @@ function sample(){
   [s2,s3,s4].forEach(s=>manD(s.pos));
   return {name:'Give and go',court:'half',follow:true,steps:[s1,s2,s3,s4]};
 }
-const DEF={uc:'#e03131',tc:'#1c3d7a',oL:['1','2','3','4','5'],side:'off',tS:'L',oN:5,dN:5,pen:true,floor:'Maple',paint:'#c98d50',key:true,trail:true};
-const FLOORS={'Maple':['#ebcb98','#d4a56b','#2b2118',1],'Light wood':['#f6e6c8','#e6cc9e','#2b2118',1],'Whiteboard':['#ffffff','#e6e8eb','#16181d',0],'Slate':['#3b424b','#2b3037','#f4f4f4',0],'Blue':['#2a5aa8','#1d4282','#ffffff',0]};
-const PAINTS=['#c98d50','#1c3d7a','#e03131','#2f9e44','#7048e8','#f2c200','#16181d','none'];
-function loadS(o){o=o||{};if(o.oc&&!o.uc){o.uc=o.oc;o.tc=o.dc}if(!o.roster)o.roster=(o.oL||DEF.oL).map((l,i)=>({id:'r'+i,label:l}));return Object.assign({},DEF,o)}
-const VER='8';
+const DEF={uc:'#e03131',tc:'#1c3d7a',oL:['1','2','3','4','5'],side:'off',tS:'L',oN:5,dN:5,pen:true,floor:'Light maple',paint:'#d9b07c',key:true,trail:true};
+const FLOORS={'Light maple':['#f2e2c4','#e2c9a0','#3a2c1e','#b98b55'],'Natural oak':['#e6cfa8','#d3b685','#3a2c1e','#a87a45'],'Gray wash':['#dedad3','#cac4ba','#26282b','#8f877b'],'Sand':['#f4ecdd','#e5d8bf','#3b2f20',0],'Paper':['#fbf9f4','#ebe5d8','#3b342c',0],'Whiteboard':['#ffffff','#e3e6ea','#16181d',0],'Cool gray':['#eceff2','#d8dde3','#1c2128',0],'Sky':['#e6f0fa','#cddff1','#16324f',0],'Sage':['#e4ecdf','#ccdac4','#1f2d1f',0]};
+const fl=()=>FLOORS[S.floor]||FLOORS['Light maple'];
+const PAINTS=['#d9b07c','#c98d50','#e9d3b0','#cfd5dc','#a9c4e0','#1c3d7a','#b7d3b0','#2f9e44','#f0c2c2','#e03131','#7048e8','#f2c200','#16181d','none'];
+function loadS(o){o=o||{};if(o.oc&&!o.uc){o.uc=o.oc;o.tc=o.dc}if(!o.roster)o.roster=(o.oL||DEF.oL).map((l,i)=>({id:'r'+i,label:l}));const r=Object.assign({},DEF,o);if(!FLOORS[r.floor]){r.floor=DEF.floor;if(r.paint==='#c98d50')r.paint=DEF.paint}return r}
+const VER='9';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -264,8 +265,8 @@ function lum(h){const n=parseInt(h.slice(1),16);return (.2126*(n>>16&255)+.7152*
 
 /* court, drawn once in full-court feet: 84 x 50, high school lines */
 function courtSVG(fl,pid,pnt){
-  pid=pid||'pk';const F=FLOORS[fl||S.floor]||FLOORS.Maple,L=F[2],w=.18,paint=pnt||S.paint,sk=`stroke="${L}" stroke-width="${w}" fill="none"`;
-  let s=`<defs><pattern id="${pid}" width="84" height="1.25" patternUnits="userSpaceOnUse"><rect width="84" height="1.25" fill="${F[0]}"/>${F[3]?'<path d="M0 .03H84" stroke="#a87a45" stroke-opacity=".3" stroke-width=".06"/>':''}</pattern></defs>`;
+  pid=pid||'pk';const F=FLOORS[fl||S.floor]||FLOORS['Light maple'],L=F[2],w=.18,paint=pnt||S.paint,sk=`stroke="${L}" stroke-width="${w}" fill="none"`;
+  let s=`<defs><pattern id="${pid}" width="84" height="1.25" patternUnits="userSpaceOnUse"><rect width="84" height="1.25" fill="${F[0]}"/>${F[3]?`<path d="M0 .03H84" stroke="${F[3]}" stroke-opacity=".28" stroke-width=".06"/>`:''}</pattern></defs>`;
   s+=`<rect x="-12" y="-12" width="108" height="74" fill="${F[1]}"/><rect x="0" y="0" width="84" height="50" fill="url(#${pid})"/>`;
   s+=`<circle cx="42" cy="25" r="6" fill="${paint}" ${sk.replace('fill="none"','')}/><path d="M42 0V50" ${sk}/>`;
   for(const b of [0,1]){
@@ -682,7 +683,7 @@ async function saveFile(blob,file,name,canShare,ov,what){
 
 
 /* home screen */
-const newThumb=(o,d)=>`<svg viewBox="-2 -4 54 40"><rect x="-2" y="-4" width="54" height="40" rx="3" fill="#ebcb98"/><g fill="none" stroke="#2b2118" stroke-width=".5"><rect x="19" y="0" width="12" height="19" fill="#c98d50"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/></g>${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="${o}" stroke="#fff" stroke-width=".5" opacity="${o?1:0}"/>`).join('')}${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]-3.4}" r="2" fill="#fff" stroke="${d}" stroke-width=".8" opacity="${d?1:0}"/>`).join('')}</svg>`;
+const newThumb=(o,d)=>`<svg viewBox="-2 -4 54 40">${mini(S.floor)}<g display="none"><rect x="19" y="0" width="12" height="19" fill="#c98d50"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/></g>${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="${o}" stroke="#fff" stroke-width=".5" opacity="${o?1:0}"/>`).join('')}${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]-3.4}" r="2" fill="#fff" stroke="${d}" stroke-width=".8" opacity="${d?1:0}"/>`).join('')}</svg>`;
 function thumbOf(d){const keep=P;try{P=clone(d);P.steps.forEach(ensure);return stepSVG(0)}catch(e){return ''}finally{P=keep}}
 let hc=null;
 function showHome(){if(playing)stop();if(present)setPresent(false);closeSheets();hc=hc||P.court||'half';
@@ -718,7 +719,8 @@ $('#cFull').onclick=()=>edit(()=>{P.court='full';});
 function closeSheets(){document.querySelectorAll('.sheet').forEach(s=>s.hidden=true)}
 document.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>{const s=$('#sh-'+b.dataset.sheet),open=s.hidden;closeSheets();if(open){fill[b.dataset.sheet]();s.hidden=false}});
 const head=t=>`<h2>${t}<button class="b" data-x aria-label="Close">${ic('<path d="M6 6l12 12M18 6L6 18"/>')}</button></h2>`;
-function thumb(pts,c){return `<svg viewBox="-2 -4 54 40"><rect x="-2" y="-4" width="54" height="40" rx="3" fill="#ebcb98"/><g fill="none" stroke="#2b2118" stroke-width=".5"><rect x="19" y="0" width="12" height="19" fill="#c98d50"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/></g>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="${c}" stroke="#fff" stroke-width=".5"/>`).join('')}</svg>`}
+function mini(f,pa){const F=FLOORS[f]||fl();return `<rect x="-2" y="-4" width="54" height="40" rx="3" fill="${F[0]}"/><g fill="none" stroke="${F[2]}" stroke-width=".5"><rect x="19" y="0" width="12" height="19" fill="${pa||S.paint}"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/><circle cx="25" cy="19" r="6"/></g>`}
+function thumb(pts,c){return `<svg viewBox="-2 -4 54 40">${mini(S.floor)}<g display="none"><rect x="19" y="0" width="12" height="19" fill="#c98d50"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/></g>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="${c}" stroke="#fff" stroke-width=".5"/>`).join('')}</svg>`}
 const fill={
   sets(){$('#sh-sets').innerHTML=head('Starting sets')+`<p class="lbl">Places players on this step, half court end.</p><h3>Offense</h3><div class="grid2">${Object.keys(SETS).map(n=>`<button class="b set" data-o="${n}">${thumb(SETS[n],colOf('o1'))}${n}</button>`).join('')}</div><h3>Defense</h3><div class="grid2">${Object.keys(DEFS).map(n=>`<button class="b set" data-d="${n}">${thumb(DEFS[n]||SETS['1-3-1'].map(p=>{const q=guard(h2f(p[0],p[1]));return [q[1],84-q[0]]}),colOf('d1'))}${n}</button>`).join('')}</div><p class="lbl" style="margin-top:12px">Man to man attaches each defender to a player, so they follow when you move that player (a thin line shows who guards who). Drag a defender away to leave them in place. Drop a defender on a player to attach again.</p>`},
   new(){const tn=newThumb;
@@ -728,7 +730,7 @@ const fill={
       $('#sh-book').innerHTML=head('Playbook')+tab+`<p class="lbl">Each one opens as a play you can run, step through or change. Changing it saves your own copy to My plays.</p>`+h+'</div>';return}
     $('#sh-book').innerHTML=head('Playbook')+tab+`<p class="lbl">Give a play a name in the top bar and it saves here by itself, with every change.</p><h3>Print or share this play</h3><div class="row"><button class="b" id="pprint">Print or PDF</button><button class="b" id="pimg">Share as picture</button></div><h3>Saved plays (on this device)</h3>${L.length?L.map((x,i)=>`<div class="pl"><span>${esc(x.name)}${x.id===P.id?' (open now)':''}<small>${x.data.steps.length} steps · ${x.data.court} court</small></span><button class="b" data-open="${i}">Open</button><button class="b" data-rm="${i}">Delete</button></div>`).join(''):'<p class="lbl">Nothing saved yet.</p>'}<h3>Move a play to another device</h3><div class="row"><button class="b" id="pcopy">Copy play code</button><button class="b" id="pload">Load pasted code</button></div><textarea id="pcode" placeholder="Paste a play code here" style="margin-top:8px"></textarea>`},
   opts(){const sw=(k)=>COLS.map(c=>`<button class="sw" data-c="${k}" data-v="${c}" style="background:${c}" aria-pressed="${S[k]===c}" aria-label="Color"></button>`).join('');const cnt=(k,lab)=>`<div class="row"><span style="width:84px">${lab}</span><button class="b" data-n="${k}" data-d="-1">−</button><b style="width:24px;text-align:center">${S[k]}</b><button class="b" data-n="${k}" data-d="1">+</button></div>`;
-    const flo=Object.keys(FLOORS).map(f=>`<button class="b set" data-floor="${f}" aria-pressed="${S.floor===f}"><span class="fl" style="background:${FLOORS[f][0]};border-color:${FLOORS[f][2]}"></span>${f}</button>`).join(''),pa=PAINTS.map(c=>`<button class="sw" data-paint="${c}" aria-pressed="${S.paint===c}" style="background:${c==='none'?'repeating-linear-gradient(45deg,#fff 0 6px,#ddd 6px 12px)':c}" aria-label="${c==='none'?'No paint':'Paint color'}"></button>`).join('');
+    const flo=Object.keys(FLOORS).map(f=>`<button class="b set" data-floor="${f}" aria-pressed="${S.floor===f}"><svg viewBox="-2 -4 54 40" style="width:76px;height:58px">${mini(f)}</svg>${f}</button>`).join(''),pa=PAINTS.map(c=>`<button class="sw" data-paint="${c}" aria-pressed="${S.paint===c}" style="background:${c==='none'?'repeating-linear-gradient(45deg,#fff 0 6px,#ddd 6px 12px)':c}" aria-label="${c==='none'?'No paint':'Paint color'}"></button>`).join('');
     $('#sh-opts').innerHTML=head('Settings')+`<h3>Our color</h3><div class="row">${sw('uc')}</div><h3>Our roster</h3><p class="lbl">Initials or numbers show on the markers. Tap a player on the court to swap someone in.</p><div class="ros">${S.roster.map((x,i)=>`<div class="rrow"><input type="text" id="ros${i}" maxlength="7" value="${esc(x.label)}" aria-label="Player ${i+1}"><button class="b" data-rdel="${i}" aria-label="Remove player">×</button></div>`).join('')}</div><button class="b" data-radd="1" style="margin-top:8px">+ Add player</button><h3>Other team color</h3><div class="row">${sw('tc')}</div><h3>Other team labels</h3><div class="seg">${[['L',P.side==='def'?'O':'D'],['X','X1–X5'],['N','1–5']].map(o=>`<button class="b" data-ds="${o[0]}" aria-pressed="${S.tS===o[0]}">${o[1]}</button>`).join('')}</div><h3>Court floor</h3><div class="grid2">${flo}</div><h3>Lane and center circle</h3><div class="row">${pa}</div><h3>Apple Pencil</h3><label class="chk"><input type="checkbox" id="pen" ${S.pen?'checked':''}>Pencil always draws, fingers move players</label><h3>Playback</h3><label class="chk"><input type="checkbox" id="trl" ${S.trail?'checked':''}>Show path trails while a play runs</label><p class="lbl" style="margin-top:14px">Chalk Talk version ${VER}</p>`}
 };
 document.querySelector('.court').addEventListener('click',e=>{
