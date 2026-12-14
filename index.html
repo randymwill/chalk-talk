@@ -409,7 +409,7 @@ const pSync=x=>{x.label=pInit(x);return x};
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.sel=Object.assign({},S.sel,{[t.sport==='soccer'?'soccer':'bb']:id});S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='20';
+const VER='21';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -1140,11 +1140,15 @@ function teamEd(id,isNew){const t=S.teams.find(x=>x.id===id);if(!t)return;useTea
   <span class="lbl" style="margin-top:8px">Share this team with another device or coach</span><label class="chk"><input type="checkbox" id="tedpl" checked>Include its plays (${plays().filter(x=>x.team===t.id).length})</label>
   <div class="row"><button class="b" data-tshare="link" style="flex:1">Send link</button><button class="b" data-tshare="code" style="flex:1">Copy code</button></div><textarea id="tedcode" hidden readonly></textarea>
   ${sameSport(so).length>1?`<button class="b" data-teddel style="color:#e03131">Delete this team</button>`:''}</div>`;prepTeamShare(t);
+  const TF=[...ov.querySelectorAll('input[type=text]')];TF.forEach((x,k)=>x.setAttribute('enterkeyhint',k<TF.length-1?'next':'done'));
   if(isNew){const n=ov.querySelector('#tedn');n.focus();n.select()}}
 function tedClose(){const ov=$('#ted');if(ov)ov.remove();tedId=null;save();if(!$('#home').hidden&&$('#home').querySelector('.gate'))showGate();else if(!$('#home').hidden)showHome();else if(!$('#game').hidden)gRender();else render()}
 document.addEventListener('input',e=>{if(!tedId||!e.target.closest('#ted'))return;const t=team(),id=e.target.id;
   if(id==='tedn'){t.name=e.target.value||'Team';save()}else if(id.startsWith('tedr')){const m=/^tedr(\d+)_(\w+)$/.exec(id),x=m&&S.roster[+m[1]];if(x){x[m[2]]=e.target.value;pSync(x);const pv=$('#tedp'+m[1]);if(pv)pv.textContent=pName(x)+' · marker '+(pInit(x)||'?');save()}}clearTimeout(tpT);tpT=setTimeout(()=>prepTeamShare(team()),300)});
-document.addEventListener('keydown',e=>{if(e.target.id==='tedn'&&e.key==='Enter')e.target.blur()});
+/* Tab, Shift-Tab and Return walk the team editor's text fields in order: name, then each player's number, first, last, nickname */
+document.addEventListener('keydown',e=>{const el=e.target;if(!el.closest||!el.closest('#ted')||el.tagName!=='INPUT'||el.type!=='text')return;
+  if(e.key!=='Tab'&&e.key!=='Enter')return;if(e.isComposing)return;const F=[...document.querySelectorAll('#ted input[type=text]')],i=F.indexOf(el),j=i+(e.key==='Tab'&&e.shiftKey?-1:1);
+  e.preventDefault();if(j<0||j>=F.length){el.blur();return}F[j].focus();F[j].select&&F[j].select()});
 document.addEventListener('click',e=>{const b=e.target.closest('#ted button');if(!b)return;const d=b.dataset,t=team();
   if('tdone' in d){tedClose();return}
   if(d.tshare){shareTeam(d.tshare);return}
