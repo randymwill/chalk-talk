@@ -17,6 +17,7 @@ Draw plays with an Apple Pencil or your finger, move player markers, and animate
 - **Soccer**: each sport has its own teams, plays and samples. Soccer teams get a grass field, full or half, sized for 11 v 11, 9 v 9 or 7 v 7 with build-out lines on the small-sided fields, goalkeepers shown as square markers, formations (4-4-2, 4-3-3, 3-3-2, 2-3-1 and more), soccer sample plays and a game board with goals, halves and playing time.
 - **Teams**: several teams, each with its own roster, color and plays. Copy a play to another team from the Playbook.
 - **Game board**: score, team fouls and bonus, player fouls, subs, minutes played from the game clock, and a box score you can share.
+- **Share a team**: Edit team → Send link or Copy code (roster, color, mascot, field size, Game Day setup and, if ticked, its plays). On the other device tap the link, or use **Add a shared team** on the start page to paste the code (needed for the Home Screen app, which keeps its own storage).
 - **Send link**: share a play as a link that opens in Chalk Talk and adds it to a team.
 - **Home screen**: opens first, with Back to the board, new play buttons, your plays as picture cards and the sample plays. The house button in the top bar returns to it.
 - **Sample plays** (Playbook → Sample plays): Horns, 1-4 high, 5-out motion, Flex, pick and roll, give and go, box and sideline inbounds, 2-3 and 1-3-1 zones, man help side, 1-2-1-1 press and press break. Change one and your own copy saves to My plays.
