@@ -11,6 +11,7 @@ Draw plays with an Apple Pencil or your finger, move player markers, and animate
 
 ## Coaching features
 
+- **Home screen**: opens first, with Back to the board, new play buttons, your plays as picture cards and the sample plays. The house button in the top bar returns to it.
 - **Sample plays** (Playbook → Sample plays): Horns, 1-4 high, 5-out motion, Flex, pick and roll, give and go, box and sideline inbounds, 2-3 and 1-3-1 zones, man help side, 1-2-1-1 press and press break. Change one and your own copy saves to My plays.
 - **Walk through**: full-screen court with big Back and Next buttons. Tap the court or Next to animate one step at a time during a timeout.
 - **Path trails**: players leave a faint trail while a play runs (turn off in Settings).

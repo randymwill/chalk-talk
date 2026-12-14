@@ -107,6 +107,26 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .smp small{font-weight:400;color:var(--mute);font-size:13px;line-height:1.25}
 .b[aria-pressed=true] small{color:inherit;opacity:.8}
 #print{display:none}
+.home{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top,0px) + 18px) calc(env(safe-area-inset-right,0px) + 20px) calc(env(safe-area-inset-bottom,0px) + 28px) calc(env(safe-area-inset-left,0px) + 20px)}
+.home[hidden]{display:none}
+.hm{max-width:1100px;margin:0 auto}
+.hhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hhead h1{font-size:30px;margin:0;flex:1;letter-spacing:-.01em}
+.hhead h1 span{color:var(--acc)}
+.home h2{font-size:14px;color:var(--mute);margin:24px 0 10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.starts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.start{height:auto;min-height:100px;flex-direction:column;font-size:16px;white-space:normal;padding:12px;background:var(--bar)}
+.start svg{width:80px;height:60px;stroke:none}
+.start.cont{background:var(--acc);border-color:var(--acc);color:#fff}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;overflow:hidden;height:auto;white-space:normal;text-align:left;background:var(--bar);gap:0}
+.card .th{display:block;aspect-ratio:5/4;background:#e6e8eb;padding:6px}
+.card .th svg{width:100%;height:100%;stroke:none;fill:initial}
+.card .ct{padding:8px 12px 10px;font-size:16px;line-height:1.25}
+.card small{display:block;color:var(--mute);font-weight:500;font-size:13px;margin-top:2px}
+.home .smp{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.home .smp .b{background:var(--bar)}
+.empty{color:var(--mute);margin:0}
 @media print{
   @page{margin:12mm}
   html,body{height:auto;overflow:visible;background:#fff;color:#000}
@@ -150,6 +170,7 @@ textarea{width:100%;min-height:70px;font-size:13px}
 <body>
 <div class="app">
   <header class="top">
+    <button class="b" id="homeb" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
     <h1>Chalk Talk</h1>
     <input class="nm" id="nm" type="text" maxlength="60" placeholder="Name this play" enterkeyhint="done" aria-label="Play name">
     <div class="seg" role="group" aria-label="Court">
@@ -195,6 +216,7 @@ textarea{width:100%;min-height:70px;font-size:13px}
   </div>
 </div>
 <div id="print"></div>
+<div class="home" id="home" hidden></div>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -230,7 +252,7 @@ const DEF={uc:'#e03131',tc:'#1c3d7a',oL:['1','2','3','4','5'],side:'off',tS:'L',
 const FLOORS={'Maple':['#ebcb98','#d4a56b','#2b2118',1],'Light wood':['#f6e6c8','#e6cc9e','#2b2118',1],'Whiteboard':['#ffffff','#e6e8eb','#16181d',0],'Slate':['#3b424b','#2b3037','#f4f4f4',0],'Blue':['#2a5aa8','#1d4282','#ffffff',0]};
 const PAINTS=['#c98d50','#1c3d7a','#e03131','#2f9e44','#7048e8','#f2c200','#16181d','none'];
 function loadS(o){o=o||{};if(o.oc&&!o.uc){o.uc=o.oc;o.tc=o.dc}if(!o.roster)o.roster=(o.oL||DEF.oL).map((l,i)=>({id:'r'+i,label:l}));return Object.assign({},DEF,o)}
-const VER='7';
+const VER='8';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -560,10 +582,10 @@ function keyUI(){const k=$('#key');k.hidden=!S.key;if(!S.key)return;
   const dot=(f,st)=>`<svg viewBox="-2 -2 4 4"><circle r="1.5" fill="${f}" stroke="${st}" stroke-width=".45"/></svg>`;
   k.innerHTML=`<b>Key</b><span>${m('cut')}Cut (player moves)</span><span>${m('pass')}Pass</span><span>${m('dribble')}Dribble</span><span>${m('screen')}Screen</span><span>${dot(colOf('o1'),'#fff')}Offense</span><span>${dot('#fff',colOf('d1'))}Defense</span>`}
 $('#newp').onclick=()=>{if(playing)stop();const s=$('#sh-new'),open=s.hidden;closeSheets();if(open){fill.new();s.hidden=false}};
-function startNew(kind){
+function startNew(kind,court){court=court||P.court;
   edit(()=>{const st=newStep('5 out');
-    if(kind==='blank'){P={name:'',court:P.court,side:P.side||'off',oN:0,dN:0,steps:[st]};st.ball=h2f(25,32)}
-    else P={name:'',court:P.court,side:kind,oN:5,dN:5,steps:[st]};
+    if(kind==='blank'){P={name:'',court,side:P.side||'off',oN:0,dN:0,steps:[st]};st.ball=h2f(25,32)}
+    else P={name:'',court,side:kind,oN:5,dN:5,steps:[st]};
     cur=0});
   closeSheets();toast(kind==='blank'?'Blank court. Use Add in the tool bar to put players on.':'Set up starting spots, then tap + Step.');
 }
@@ -658,6 +680,28 @@ async function saveFile(blob,file,name,canShare,ov,what){
   if(canShare){try{await navigator.share({files:[file],title:P.name||'Play'});ov.remove();return}catch(e){if(e.name==='AbortError')return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);ov.remove();toast(what+' downloaded')}
 
+
+/* home screen */
+const newThumb=(o,d)=>`<svg viewBox="-2 -4 54 40"><rect x="-2" y="-4" width="54" height="40" rx="3" fill="#ebcb98"/><g fill="none" stroke="#2b2118" stroke-width=".5"><rect x="19" y="0" width="12" height="19" fill="#c98d50"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/></g>${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="${o}" stroke="#fff" stroke-width=".5" opacity="${o?1:0}"/>`).join('')}${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]-3.4}" r="2" fill="#fff" stroke="${d}" stroke-width=".8" opacity="${d?1:0}"/>`).join('')}</svg>`;
+function thumbOf(d){const keep=P;try{P=clone(d);P.steps.forEach(ensure);return stepSVG(0)}catch(e){return ''}finally{P=keep}}
+let hc=null;
+function showHome(){if(playing)stop();if(present)setPresent(false);closeSheets();hc=hc||P.court||'half';
+  const L=plays(),card=(attr,d,name,sub)=>`<button class="b card" ${attr}><span class="th">${thumbOf(d)}</span><span class="ct">${esc(name)}<small>${sub}</small></span></button>`,meta=d=>`${d.steps.length} step${d.steps.length>1?'s':''} · ${d.court==='full'?'full':'half'} court${d.side==='def'?' · defense':''}`;
+  let smp='',c='';SAMPLES.forEach((x,i)=>{if(x[0]!==c){c=x[0];smp+=(i?'</div>':'')+`<h2>Sample plays · ${c}</h2><div class="smp">`}smp+=`<button class="b" data-smp="${i}">${esc(x[1])}<small>${esc(x[2])}</small></button>`});
+  $('#home').innerHTML=`<div class="hm"><div class="hhead"><h1>Chalk <span>Talk</span></h1><div class="seg" role="group" aria-label="Court for new plays">${[['half','Half court'],['full','Full court']].map(o=>`<button class="b" data-hcourt="${o[0]}" aria-pressed="${hc===o[0]}">${o[1]}</button>`).join('')}</div></div>
+  <h2>Start</h2><div class="starts"><button class="b start cont" data-hcont="1">${ic('<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>')}Back to the board<small style="font-weight:500;opacity:.85">${esc((P.name||'').trim()||'Unnamed board')}</small></button><button class="b start" data-hnew="off">${newThumb(S.uc,S.tc)}New play: we're on offense</button><button class="b start" data-hnew="def">${newThumb(S.tc,S.uc)}New play: we're on defense</button><button class="b start" data-hnew="blank">${newThumb('','')}Blank court</button></div>
+  <h2>My plays</h2>${L.length?`<div class="cards">${L.map((x,i)=>card(`data-hopen="${i}"`,x.data,x.name,meta(x.data))).join('')}</div>`:'<p class="empty">Name a play in the top bar and it shows up here.</p>'}
+  ${smp}</div></div>`;
+  $('#home').hidden=false;$('#home').scrollTop=0}
+function hideHome(){$('#home').hidden=true;render()}
+$('#homeb').onclick=showHome;
+$('#home').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.hcourt){hc=b.dataset.hcourt;showHome();return}
+  if(b.dataset.hcont){hideHome();return}
+  if(b.dataset.hnew){$('#home').hidden=true;startNew(b.dataset.hnew,hc);return}
+  if(b.dataset.hopen){const x=plays()[+b.dataset.hopen];if(x){$('#home').hidden=true;edit(()=>{P=clone(x.data);P.id=x.id;P.name=x.name;cur=0;lastCourt=null})}return}
+  if(b.dataset.smp){$('#home').hidden=true;openSample(+b.dataset.smp)}});
+
 /* roster picker */
 let pickCtx=null,bookTab='mine';
 function openPick(slot,mode){const B=bench(),cur=label(slot);pickCtx={slot,mode};
@@ -677,7 +721,7 @@ const head=t=>`<h2>${t}<button class="b" data-x aria-label="Close">${ic('<path d
 function thumb(pts,c){return `<svg viewBox="-2 -4 54 40"><rect x="-2" y="-4" width="54" height="40" rx="3" fill="#ebcb98"/><g fill="none" stroke="#2b2118" stroke-width=".5"><rect x="19" y="0" width="12" height="19" fill="#c98d50"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/></g>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="${c}" stroke="#fff" stroke-width=".5"/>`).join('')}</svg>`}
 const fill={
   sets(){$('#sh-sets').innerHTML=head('Starting sets')+`<p class="lbl">Places players on this step, half court end.</p><h3>Offense</h3><div class="grid2">${Object.keys(SETS).map(n=>`<button class="b set" data-o="${n}">${thumb(SETS[n],colOf('o1'))}${n}</button>`).join('')}</div><h3>Defense</h3><div class="grid2">${Object.keys(DEFS).map(n=>`<button class="b set" data-d="${n}">${thumb(DEFS[n]||SETS['1-3-1'].map(p=>{const q=guard(h2f(p[0],p[1]));return [q[1],84-q[0]]}),colOf('d1'))}${n}</button>`).join('')}</div><p class="lbl" style="margin-top:12px">Man to man attaches each defender to a player, so they follow when you move that player (a thin line shows who guards who). Drag a defender away to leave them in place. Drop a defender on a player to attach again.</p>`},
-  new(){const tn=(o,d)=>`<svg viewBox="-2 -4 54 40"><rect x="-2" y="-4" width="54" height="40" rx="3" fill="#ebcb98"/><g fill="none" stroke="#2b2118" stroke-width=".5"><rect x="19" y="0" width="12" height="19" fill="#c98d50"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/></g>${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="${o}" stroke="#fff" stroke-width=".5" opacity="${o?1:0}"/>`).join('')}${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]-3.4}" r="2" fill="#fff" stroke="${d}" stroke-width=".8" opacity="${d?1:0}"/>`).join('')}</svg>`;
+  new(){const tn=newThumb;
     $('#sh-new').innerHTML=head('New play')+`<div class="grid2"><button class="b set" data-new="blank">${tn('','')}Blank court</button><button class="b set" data-new="off">${tn(S.uc,S.tc)}We're on offense</button><button class="b set" data-new="def">${tn(S.tc,S.uc)}We're on defense</button></div><p class="lbl" style="margin-top:12px">Uses the ${P.court} court. The board keeps itself as you go, even if you close the app. It only goes in the Playbook if you tap Save there.</p>`},
   book(){const L=plays(),tab=`<div class="seg tabs">${[['mine','My plays'],['smp','Sample plays']].map(t=>`<button class="b" data-btab="${t[0]}" aria-pressed="${bookTab===t[0]}">${t[1]}</button>`).join('')}</div>`;
     if(bookTab==='smp'){let h='',c='';SAMPLES.forEach((x,i)=>{if(x[0]!==c){c=x[0];h+=(i?'</div>':'')+`<h3>${c}</h3><div class="smp">`}h+=`<button class="b" data-smp="${i}">${esc(x[1])}<small>${esc(x[2])}</small></button>`});
@@ -732,6 +776,7 @@ function start(data){
   if(P.name==='Sample: give and go'){P.name='Give and go';P.tmpl=1}
   if(data&&data.S)S=loadS(data.S);
   P.steps.forEach(ensure);render();
+  if(!(data&&data.P))showHome();
 }
 window.claude?.hot?.snapshot?.(()=>({P,cur,S}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
