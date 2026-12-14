@@ -173,14 +173,16 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .gdot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc)}
 .gbx{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}.gbx th,.gbx td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}.gbx th:first-child,.gbx td:first-child{text-align:left}
 .gate .hhead{margin-bottom:8px}
-.tchips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
-.tchip{min-height:48px;font-size:16px;gap:8px;border-radius:24px;padding:0 16px}.tchip i{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.2)}
-.tchip.add{border-style:dashed;background:transparent}.tchip.add svg{width:18px;height:18px}
-.tedit{border:0;background:none;color:var(--acc);font-weight:600;min-height:40px}.tedit svg{width:18px;height:18px}
+.tchips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%;margin-top:4px}
+.tchip{min-height:48px;font-size:16px;gap:8px;padding:0 12px;justify-content:center;width:100%}.tchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tchip i{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.2)}
+.tchip.add{border-style:dashed;background:transparent;color:var(--mute)}.tchip.add svg{width:18px;height:18px}
+.tedit{width:auto;min-width:calc(50% - 5px);max-width:100%;min-height:52px;font-size:15px;gap:8px;padding:0 12px;margin-top:6px}.tedit span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tedit svg{width:20px;height:20px}
+.spb{margin-top:0}
 .ted{justify-items:stretch!important;text-align:left!important;width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto}
 .ted label.lbl{display:grid;gap:4px}.ted .seg .b{flex:1}.ted .seg{width:100%}
 .sports{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
-.sport{background:var(--bar);border:1px solid var(--line);border-radius:18px;padding:22px;display:grid;gap:10px;justify-items:center;text-align:center}
+.sport{background:var(--bar);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}.spf{flex:1;min-height:0;margin:-5px 0}
 .spic svg{width:96px;height:96px}
 .home .sport h2{font-size:28px;color:var(--ink);text-transform:none;letter-spacing:0;margin:0}
 .sport .lbl{margin:0;font-size:15px}
@@ -377,7 +379,7 @@ function loadS(o){o=o||{};if(o.oc&&!o.uc){o.uc=o.oc;o.tc=o.dc}if(!o.roster)o.ros
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.sel=Object.assign({},S.sel,{[t.sport==='soccer'?'soccer':'bb']:id});S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='16';
+const VER='17';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -1044,8 +1046,8 @@ const SPIC={bb:'<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#e
   soccer:'<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#fff" stroke="#16181d" stroke-width="2"/><path d="M24 15l8.6 6.2-3.3 10.1H18.7l-3.3-10.1z" fill="#16181d"/><path d="M24 15V5M32.6 21.2l9-3.6M29.3 31.3l5.6 8.4M18.7 31.3l-5.6 8.4M15.4 21.2l-9-3.6" stroke="#16181d" stroke-width="2"/></svg>'};
 function showGate(pick){if(playing)stop();if(present)setPresent(false);closeSheets();$('#game').hidden=true;
   const card=(k,name)=>{const so=k==='soccer',T=sameSport(so),sl=selTeam(so);return `<div class="sport"><div class="spic">${SPIC[k]}</div><h2>${name}</h2>
-    <div class="tchips" role="group" aria-label="${name} team">${T.map(t=>`<button class="b tchip" data-gsel="${t.id}" aria-pressed="${sl&&sl.id===t.id}"><i style="background:${t.uc||S.uc}"></i>${esc(t.name)}</button>`).join('')}<button class="b tchip add" data-gadd="${k}">${ic('<path d="M12 5v14M5 12h14"/>')}Add team</button></div>
-    ${sl?`<button class="b tedit" data-gedit="${sl.id}">${ic('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>')}Edit ${esc(sl.name)}: name, color, roster${so?', field size':''}</button>`:'<p class="lbl">Add a team to get started.</p>'}<div class="spb"><button class="b gbtn" data-gsp="${k}" data-gdst="wb">${ic('<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 9l3 3M10 9l-3 3M14 13a2 2 0 104 0 2 2 0 10-4 0M10 10.5h4"/>')}Whiteboard</button><button class="b gbtn" data-gsp="${k}" data-gdst="gd">${ic('<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 4v13M8 21h8M12 17v4M6 9v3M16.5 8.5h2v1.5h-2v1.5h2"/>')}Game Day</button></div></div>`};
+    <div class="tchips" role="group" aria-label="${name} team">${T.map(t=>`<button class="b tchip" data-gsel="${t.id}" aria-pressed="${sl&&sl.id===t.id}"><i style="background:${t.uc||S.uc}"></i><span>${esc(t.name)}</span></button>`).join('')}<button class="b tchip add" data-gadd="${k}">${ic('<path d="M12 5v14M5 12h14"/>')}Add team</button></div><div class="spf"></div>
+    ${sl?`<button class="b tedit" data-gedit="${sl.id}" aria-label="Edit ${esc(sl.name)}: name, color, roster">${ic('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>')}<span>Edit ${esc(sl.name)}</span></button>`:'<p class="lbl">Add a team to get started.</p>'}<div class="spb"><button class="b gbtn" data-gsp="${k}" data-gdst="wb">${ic('<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 9l3 3M10 9l-3 3M14 13a2 2 0 104 0 2 2 0 10-4 0M10 10.5h4"/>')}Whiteboard</button><button class="b gbtn" data-gsp="${k}" data-gdst="gd">${ic('<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 4v13M8 21h8M12 17v4M6 9v3M16.5 8.5h2v1.5h-2v1.5h2"/>')}Game Day</button></div></div>`};
   const gt=G?S.teams.find(t=>t.id===G.team):null;
   $('#home').innerHTML=`<div class="hm gate"><div class="hhead"><h1>Chalk <span>Talk</span></h1></div>
   ${G&&gt?`<div class="ghint glive"><span><b>Game in progress:</b> ${esc(G.tname)} ${G.us}–${G.them} ${esc(G.opp||'Opponent')} · ${perName(G.per)} ${mmss(G.clock)}</span><button class="b go" data-gres>Resume game</button></div>`:''}
