@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Chalk Talk</title>
-<meta name="claude:search" content="Chalk Talk, a touch whiteboard for drawing up basketball plays on a wood-grain high school court, full or half. Drag offensive and defensive player markers, draw cuts, passes, dribbles and screens with a finger or stylus, and record plays as steps that animate with a ball that moves on passes. Like a coach's clipboard or magnetic tactics board.">
+<meta name="claude:search" content="Chalk Talk, a touch whiteboard for drawing up basketball plays on a wood-grain high school court or soccer plays on a grass field (11 v 11, 9 v 9 or 7 v 7), full or half. Drag offensive and defensive player markers, draw cuts, passes, dribbles and screens with a finger or stylus, and record plays as steps that animate with a ball that moves on passes. Like a coach's clipboard or magnetic tactics board.">
 <style>
 /* VOICE everyday tool for coaches on the bench, big targets, nothing fussy
    IDEA the coach's clipboard court: maple floor, dark lines, magnet markers
@@ -294,8 +294,33 @@ textarea{width:100%;min-height:70px;font-size:13px}
 {
 const $=s=>document.querySelector(s);
 const svg=$('#cv');
-const OIDS=['o1','o2','o3','o4','o5'],DIDS=['d1','d2','d3','d4','d5'];
+const OIDS=[1,2,3,4,5,6,7,8,9,10,11].map(i=>'o'+i),DIDS=OIDS.map(x=>'d'+x.slice(1));
+const six=id=>+id.slice(1)-1; // slot index from a marker id (o1 -> 0, d11 -> 10)
 const BX=78.75,BY=25; // basket the offense attacks (right end, in feet)
+/* soccer: same 84-unit frame as the court, 54 units across; the attacking team ('o') goes left to right */
+const FW=54,SGX=84,SGY=27;
+const SFMT={'11':{n:11,name:'11 v 11',L:110,pa:[18,44],ga:[6,20],pk:12,cc:10,goal:8,bo:0},
+  '9':{n:9,name:'9 v 9',L:80,pa:[14,36],ga:[5,16],pk:10,cc:8,goal:7,bo:1},
+  '7':{n:7,name:'7 v 7',L:60,pa:[12,24],ga:[4,12],pk:8,cc:6,goal:6,bo:1}};
+const FORMS={'11':{'4-4-2':[[.2,.14],[.18,.38],[.18,.62],[.2,.86],[.36,.14],[.34,.38],[.34,.62],[.36,.86],[.47,.4],[.47,.6]],
+    '4-3-3':[[.2,.14],[.18,.38],[.18,.62],[.2,.86],[.32,.3],[.34,.5],[.32,.7],[.46,.14],[.48,.5],[.46,.86]],
+    '4-2-3-1':[[.2,.14],[.18,.38],[.18,.62],[.2,.86],[.3,.38],[.3,.62],[.4,.16],[.4,.5],[.4,.84],[.48,.5]],
+    '3-5-2':[[.19,.26],[.17,.5],[.19,.74],[.34,.08],[.31,.32],[.33,.5],[.31,.68],[.34,.92],[.47,.4],[.47,.6]]},
+  '9':{'3-3-2':[[.2,.22],[.18,.5],[.2,.78],[.34,.2],[.32,.5],[.34,.8],[.47,.38],[.47,.62]],
+    '3-2-3':[[.2,.22],[.18,.5],[.2,.78],[.32,.36],[.32,.64],[.45,.16],[.48,.5],[.45,.84]],
+    '2-3-3':[[.19,.34],[.19,.66],[.33,.2],[.31,.5],[.33,.8],[.45,.16],[.48,.5],[.45,.84]]},
+  '7':{'2-3-1':[[.2,.32],[.2,.68],[.34,.18],[.32,.5],[.34,.82],[.48,.5]],
+    '3-2-1':[[.2,.2],[.18,.5],[.2,.8],[.33,.36],[.33,.64],[.48,.5]],
+    '2-1-2-1':[[.2,.32],[.2,.68],[.3,.5],[.38,.2],[.38,.8],[.48,.5]]}};
+const sp=()=>P&&P.sport==='soccer';
+const fmtK=()=>SFMT[P&&P.fmt]?P.fmt:'11',fmt=()=>SFMT[fmtK()];
+const maxN=()=>sp()?fmt().n:5;
+const keeper=id=>sp()&&(P.keep||['o1','d1']).includes(id);
+const tgt=()=>sp()?[SGX,SGY]:[BX,BY];
+/* formation spots: team 'o' plays left to right, team 'd' is mirrored; half = shifted into the attacking half */
+function formPos(name,side,half){const F=FORMS[fmtK()],f=F[name]||Object.values(F)[0],pts=[[.045,.5]].concat(f);
+  return pts.map((q,i)=>{let x=q[0];if(i&&half)x=side==='o'?.5+(x-.17)/.31*.34:.12+(x-.17)/.31*.26;else if(i&&side==='d')x=Math.min(x,.405);const y=side==='o'?q[1]:1-q[1];return [r2((side==='o'?x:1-x)*84),r2(y*FW)]})}
+function setForm(name,side,pos,half){formPos(name,side,half).forEach((p,i)=>pos[(side==='o'?'o':'d')+(i+1)]=p);return pos}
 const h2f=(a,b)=>[84-b,a]; // half-court coords (across, from baseline) to full-court feet
 const r2=n=>Math.round(n*100)/100;
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -306,11 +331,12 @@ const DEFS={'Man to man':null,'2-3 zone':[[19,22],[31,22],[8,11],[42,11],[25,7]]
 const COLS=['#e03131','#f76707','#f2c200','#2f9e44','#1971c2','#1c3d7a','#7048e8','#c2255c','#16181d','#ffffff'];
 const INKS=['#16181d','#e03131','#1971c2','#ffffff'];
 const STYLES=[['cut','Cut','<path d="M4 19L18 6"/><path d="M12 5h7v7"/>'],['pass','Pass','<path d="M4 19L18 6" stroke-dasharray="3 3"/><path d="M12 5h7v7"/>'],['dribble','Dribble','<path d="M3 20l3-1-1-3 3-1-1-3 3-1-1-3 3-1L18 6"/><path d="M13 5h6v6"/>'],['screen','Screen','<path d="M5 19L16 8"/><path d="M12 4l8 8"/>'],['free','Free draw','<path d="M3 16c3-9 6 3 9-4s5-3 9-5"/>'],['erase','Eraser','<path d="M15 4l5 5-10 10H6l-3-3z"/><path d="M9 10l5 5"/>']];
-function guard(p){const dx=BX-p[0],dy=BY-p[1],d=Math.hypot(dx,dy)||1,g=Math.min(3.2,d*.5);return [r2(p[0]+dx/d*g),r2(p[1]+dy/d*g)]}
+function guard(p){const T=tgt(),dx=T[0]-p[0],dy=T[1]-p[1],d=Math.hypot(dx,dy)||1,g=Math.min(3.2,d*.5);return [r2(p[0]+dx/d*g),r2(p[1]+dy/d*g)]}
 function setOff(name,pos){SETS[name].forEach((h,i)=>pos[OIDS[i]]=h2f(h[0],h[1]));return pos}
-function manD(pos){OIDS.forEach((o,i)=>{if(pos[o])pos[DIDS[i]]=guard(pos[o])})}
-function newStep(name){const pos=setOff(name||'5 out',{});manD(pos);return {pos,ball:'o1',draw:[],dur:1.6,att:manAtt()}}
-function manAtt(){const a={};DIDS.forEach((d,i)=>a[d]=OIDS[i]);return a}
+function manD(pos){OIDS.slice(0,5).forEach((o,i)=>{if(pos[o])pos[DIDS[i]]=guard(pos[o])})}
+function newStep(name){if(sp()){const half=P.court==='half',nm=Object.keys(FORMS[fmtK()])[0],pos=setForm(nm,'o',{},half);setForm(nm,'d',pos,half);return {pos,ball:'o'+fmt().n,draw:[],dur:1.6,att:{}}}
+  const pos=setOff(name||'5 out',{});manD(pos);return {pos,ball:'o1',draw:[],dur:1.6,att:manAtt()}}
+function manAtt(){const a={};DIDS.slice(0,maxN()).forEach((d,i)=>a[d]=OIDS[i]);return a}
 function follow(st){DIDS.forEach(d=>{const o=st.att[d];if(o&&st.pos[o])st.pos[d]=guard(st.pos[o])})}
 function sample(){
   const K='#16181d',H=h2f,s1=newStep('1-3-1');
@@ -321,7 +347,7 @@ function sample(){
   [s2,s3,s4].forEach(s=>manD(s.pos));
   return {name:'Give and go',court:'half',follow:true,steps:[s1,s2,s3,s4]};
 }
-const DEF={uc:'#e03131',tc:'#1c3d7a',oL:['1','2','3','4','5'],side:'off',tS:'L',oN:5,dN:5,pen:true,floor:'Light maple',paint:'#d9b07c',key:true,trail:true};
+const DEF={field:'Grass',uc:'#e03131',tc:'#1c3d7a',oL:['1','2','3','4','5'],side:'off',tS:'L',oN:5,dN:5,pen:true,floor:'Light maple',paint:'#d9b07c',key:true,trail:true};
 const FLOORS={'Light maple':['#f2e2c4','#e2c9a0','#3a2c1e','#b98b55'],'Natural oak':['#e6cfa8','#d3b685','#3a2c1e','#a87a45'],'Gray wash':['#dedad3','#cac4ba','#26282b','#8f877b'],'Sand':['#f4ecdd','#e5d8bf','#3b2f20',0],'Paper':['#fbf9f4','#ebe5d8','#3b342c',0],'Whiteboard':['#ffffff','#e3e6ea','#16181d',0],'Cool gray':['#eceff2','#d8dde3','#1c2128',0],'Sky':['#e6f0fa','#cddff1','#16324f',0],'Sage':['#e4ecdf','#ccdac4','#1f2d1f',0]};
 const fl=()=>FLOORS[S.floor]||FLOORS['Light maple'];
 const PAINTS=['#d9b07c','#c98d50','#e9d3b0','#cfd5dc','#a9c4e0','#1c3d7a','#b7d3b0','#2f9e44','#f0c2c2','#e03131','#7048e8','#f2c200','#16181d','none'];
@@ -331,18 +357,22 @@ function loadS(o){o=o||{};if(o.oc&&!o.uc){o.uc=o.oc;o.tc=o.dc}if(!o.roster)o.ros
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='13';
+const VER='14';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
-const nO=()=>P.oN??5,nD=()=>P.dN??5;
+const nO=()=>P.oN??maxN(),nD=()=>P.dN??maxN();
 const vis=()=>OIDS.slice(0,nO()).concat(DIDS.slice(0,nD()));
 const visible=id=>vis().includes(id);
-function ensure(st){OIDS.forEach((o,i)=>{if(!st.pos[o])st.pos[o]=h2f(...SETS['5 out'][i])});DIDS.forEach((d,i)=>{if(!st.pos[d])st.pos[d]=guard(st.pos[OIDS[i]])});if(!st.draw)st.draw=[];if(!st.dur)st.dur=1.6;if(!st.att){st.att=P&&P.follow===false?{}:manAtt()}}
+function ensure(st){
+  if(sp()){const nm=Object.keys(FORMS[fmtK()])[0],half=P.court==='half',fo=formPos(nm,'o',half),fd=formPos(nm,'d',half);OIDS.slice(0,maxN()).forEach((o,i)=>{if(!st.pos[o])st.pos[o]=fo[i]||[42,FW/2]});DIDS.slice(0,maxN()).forEach((d,i)=>{if(!st.pos[d])st.pos[d]=fd[i]||[42,FW/2]})}
+  else{OIDS.slice(0,5).forEach((o,i)=>{if(!st.pos[o])st.pos[o]=h2f(...SETS['5 out'][i])});DIDS.slice(0,5).forEach((d,i)=>{if(!st.pos[d])st.pos[d]=guard(st.pos[OIDS[i]])})}
+  if(!st.draw)st.draw=[];if(!st.dur)st.dur=1.6;if(!st.att){st.att=P&&(P.follow===false||sp())?{}:manAtt()}}
 function lum(h){const n=parseInt(h.slice(1),16);return (.2126*(n>>16&255)+.7152*(n>>8&255)+.0722*(n&255))/255}
 
 /* court, drawn once in full-court feet: 84 x 50, high school lines */
 function courtSVG(fl,pid,pnt){
+  if(sp())return fieldSVG(fl==='Whiteboard'?'Whiteboard':null,pid);
   pid=pid||'pk';const F=FLOORS[fl||S.floor]||FLOORS['Light maple'],L=F[2],w=.18,paint=pnt||S.paint,sk=`stroke="${L}" stroke-width="${w}" fill="none"`;
   let s=`<defs><pattern id="${pid}" width="84" height="1.25" patternUnits="userSpaceOnUse"><rect width="84" height="1.25" fill="${F[0]}"/>${F[3]?`<path d="M0 .03H84" stroke="${F[3]}" stroke-opacity=".28" stroke-width=".06"/>`:''}</pattern></defs>`;
   s+=`<rect x="-12" y="-12" width="108" height="74" fill="${F[1]}"/><rect x="0" y="0" width="84" height="50" fill="url(#${pid})"/>`;
@@ -358,10 +388,30 @@ function courtSVG(fl,pid,pnt){
   }
   return s+`<rect x="0" y="0" width="84" height="50" fill="none" stroke="${L}" stroke-width=".3"/>`;
 }
+/* soccer field in the same frame: 84 long, FW across, scaled from yards for the chosen format */
+const FIELDS={'Grass':['#82c25f','#77b855','#ffffff','#66a34b'],'Light grass':['#d6ebc6','#cbe4b8','#3d6b2c','#b9d6a3'],'Whiteboard':['#ffffff','#ffffff','#16181d','#e3e6ea']};
+function fieldSVG(look,pid){
+  pid=pid||'pk';const F=FIELDS[look||S.field]||FIELDS.Grass,L=F[2],f=fmt(),k=84/f.L,m=FW/2,sk=`stroke="${L}" stroke-width=".24" fill="none"`;
+  let s=`<defs><pattern id="${pid}" width="14" height="${FW}" patternUnits="userSpaceOnUse"><rect width="7" height="${FW}" fill="${F[0]}"/><rect x="7" width="7" height="${FW}" fill="${F[1]}"/></pattern></defs>`;
+  s+=`<rect x="-12" y="-12" width="108" height="${FW+24}" fill="${F[3]}"/><rect x="0" y="0" width="84" height="${FW}" fill="url(#${pid})"/>`;
+  s+=`<path d="M42 0V${FW}" ${sk}/><circle cx="42" cy="${m}" r="${r2(f.cc*k)}" ${sk}/><circle cx="42" cy="${m}" r=".3" fill="${L}"/>`;
+  for(const b of [0,1]){const X=v=>r2(b?84-v:v),pd=f.pa[0]*k,pw=f.pa[1]*k/2,gd=f.ga[0]*k,gw=f.ga[1]*k/2,pk=f.pk*k,gl=f.goal*k/2,r=f.cc*k,dx=pd-pk;
+    s+=`<path d="M${X(0)} ${r2(m-pw)}H${X(pd)}V${r2(m+pw)}H${X(0)}" ${sk}/><path d="M${X(0)} ${r2(m-gw)}H${X(gd)}V${r2(m+gw)}H${X(0)}" ${sk}/><circle cx="${X(pk)}" cy="${m}" r=".3" fill="${L}"/>`;
+    if(r>dx){const dy=r2(Math.sqrt(r*r-dx*dx));s+=`<path d="M${X(pd)} ${r2(m-dy)}A${r2(r)} ${r2(r)} 0 0 ${b?0:1} ${X(pd)} ${r2(m+dy)}" ${sk}/>`}
+    s+=`<rect x="${b?84:-1.6}" y="${r2(m-gl)}" width="1.6" height="${r2(gl*2)}" fill="${L}" fill-opacity=".25" stroke="${L}" stroke-width=".24"/>`;
+    if(f.bo)s+=`<path d="M${X((pd+42)/2)} 0V${FW}" ${sk} stroke-dasharray="1 .8" stroke-opacity=".7"/>`;
+    const c=r2(k);s+=`<path d="M${X(0)} ${c}A${c} ${c} 0 0 ${b?1:0} ${X(c)} 0M${X(0)} ${r2(FW-c)}A${c} ${c} 0 0 ${b?0:1} ${X(c)} ${FW}" ${sk}/>`}
+  return s+`<rect x="0" y="0" width="84" height="${FW}" fill="none" stroke="${L}" stroke-width=".3"/>`;
+}
+/* view boxes: [x,y,w,h]; half views are rotated so the goal or basket is at the top */
+const VB=half=>sp()?(half?[-3,-4,FW+6,49]:[-2.5,-2.5,89,FW+5]):(half?[-3,-4,56,49]:[-2.5,-2.5,89,55]);
+let lastSport=null;
 function setView(){
-  if(lastCourt===P.court)return;lastCourt=P.court;$('.court').classList.toggle('half',P.court==='half');
-  if(P.court==='half'){svg.setAttribute('viewBox','-3 -4 56 49');$('#view').setAttribute('transform','matrix(0,-1,1,0,0,84)')}
-  else{svg.setAttribute('viewBox','-2.5 -2.5 89 55');$('#view').removeAttribute('transform')}
+  const key=P.court+'|'+(sp()?'s'+fmtK()+S.field:'b');
+  if(lastSport!==sp()){lastSport=sp();buildRail();$('#sOff').textContent=sp()?'Attack':'Offense';$('#sDef').textContent=sp()?'Defend':'Defense';svg.setAttribute('aria-label',sp()?'Soccer field':'Basketball court');$('[data-sheet="sets"]').textContent=sp()?'Formations':'Sets'}
+  if(lastCourt===key)return;lastCourt=key;$('.court').classList.toggle('half',P.court==='half');
+  svg.setAttribute('viewBox',VB(P.court==='half').join(' '));
+  if(P.court==='half')$('#view').setAttribute('transform','matrix(0,-1,1,0,0,84)');else $('#view').removeAttribute('transform');
   $('#court').innerHTML=courtSVG();
 }
 
@@ -371,19 +421,19 @@ function ballPt(b,pos){if(typeof b==='string'){const p=pos[b];if(!p||!visible(b)
 const ours=id=>(id[0]==='o')===(P.side!=='def');
 const colOf=id=>ours(id)?S.uc:S.tc;
 const rosterOf=rid=>rid?S.roster.find(x=>x.id===rid):null;
-function ridOf(id){const i=+id[1]-1;if(P.lineup&&id in P.lineup)return P.lineup[id];return S.roster[i]?S.roster[i].id:null}
+function ridOf(id){const i=six(id);if(P.lineup&&id in P.lineup)return P.lineup[id];return S.roster[i]?S.roster[i].id:null}
 const ourSlots=()=>P.side==='def'?DIDS.slice(0,nD()):OIDS.slice(0,nO());
 function bench(){const on=new Set(ourSlots().map(ridOf));return S.roster.filter(x=>!on.has(x.id)&&x.label.trim())}
 function lineupNow(){const L={};(P.side==='def'?DIDS:OIDS).forEach(x=>L[x]=ridOf(x));return L}
-function label(id){const i=+id[1]-1;if(ours(id)){const q=rosterOf(ridOf(id));return (q&&q.label.trim())||String(i+1)}return S.tS==='L'?(id[0]==='o'?'O':'D'):S.tS==='X'?'X'+(i+1):String(i+1)}
+function label(id){const i=six(id);if(ours(id)){const q=rosterOf(ridOf(id));return (q&&q.label.trim())||String(i+1)}if(keeper(id)&&S.tS==='L')return 'GK';return S.tS==='L'?(id[0]==='o'?'O':'D'):S.tS==='X'?'X'+(i+1):String(i+1)}
 function drawPlayers(pos,bp){$('#pl').innerHTML=playersSVG(pos,bp)}
 function playersSVG(pos,bp){
   const half=P.court==='half',rot=half?90:0,R=half?1.7:1.55;
   const one=id=>{const p=pos[id];if(!p)return '';const off=id[0]==='o',lab=label(id),col=colOf(id);
     const fs=lab.length<=2?R*1.05:Math.max(.5,R*2.3/lab.length),fill=off?col:'#fff',tc=off?(lum(col)>.62?'#16181d':'#fff'):col,st=off?(lum(col)>.8?'#16181d':'#fff'):col;
-    return `<g data-id="${id}" transform="translate(${p[0]} ${p[1]})"><circle r="${R+1}" fill="transparent"/><g transform="rotate(${rot})"><circle cx=".18" cy=".3" r="${R}" fill="#000" opacity=".22"/><circle r="${R}" fill="${fill}" stroke="${st}" stroke-width="${off?.28:.45}"/><text y="${fs*.36}" font-size="${fs}" font-family="-apple-system,BlinkMacSystemFont,system-ui,Helvetica,Arial,sans-serif" text-anchor="middle" fill="${tc}" font-weight="800">${esc(lab)}</text></g></g>`};
+    return `<g data-id="${id}" transform="translate(${p[0]} ${p[1]})"><circle r="${R+1}" fill="transparent"/><g transform="rotate(${rot})"><circle cx=".18" cy=".3" r="${R}" fill="#000" opacity=".22"/>${keeper(id)?`<rect x="${-R}" y="${-R}" width="${2*R}" height="${2*R}" rx="${R*.45}" fill="${fill}" stroke="${st}" stroke-width="${off?.28:.45}"/>`:`<circle r="${R}" fill="${fill}" stroke="${st}" stroke-width="${off?.28:.45}"/>`}<text y="${fs*.36}" font-size="${fs}" font-family="-apple-system,BlinkMacSystemFont,system-ui,Helvetica,Arial,sans-serif" text-anchor="middle" fill="${tc}" font-weight="800">${esc(lab)}</text></g></g>`};
   let s=DIDS.slice(0,nD()).map(one).join('')+OIDS.slice(0,nO()).map(one).join('');
-  if(bp)s+=`<g data-id="ball" transform="translate(${bp[0]} ${bp[1]})"><circle r="1.7" fill="transparent"/><circle cx=".12" cy=".2" r=".9" fill="#000" opacity=".2"/><circle r=".9" fill="#ef7d22" stroke="#4a2306" stroke-width=".12"/><path d="M-.9 0H.9M0-.9V.9M-.6-.65Q0 0-.6.65M.6-.65Q0 0 .6.65" stroke="#4a2306" stroke-width=".08" fill="none"/></g>`;
+  if(bp)s+=`<g data-id="ball" transform="translate(${bp[0]} ${bp[1]})"><circle r="1.7" fill="transparent"/><circle cx=".12" cy=".2" r=".9" fill="#000" opacity=".2"/>${sp()?'<circle r=".9" fill="#fff" stroke="#16181d" stroke-width=".12"/><path d="M0-.36L.34-.11L.21.29H-.21L-.34-.11Z" fill="#16181d"/><path d="M0-.36V-.88M.34-.11L.84-.27M.21.29L.52.72M-.21.29L-.52.72M-.34-.11L-.84-.27" stroke="#16181d" stroke-width=".08"/>':'<circle r=".9" fill="#ef7d22" stroke="#4a2306" stroke-width=".12"/><path d="M-.9 0H.9M0-.9V.9M-.6-.65Q0 0-.6.65M.6-.65Q0 0 .6.65" stroke="#4a2306" stroke-width=".08" fill="none"/>'}</g>`;
   return s;
 }
 
@@ -465,11 +515,12 @@ let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on
 
 /* rail */
 const ic=p=>`<svg viewBox="0 0 24 24">${p}</svg>`;
+function buildRail(){if(sp()&&style==='screen')style='cut';
 $('#rail').innerHTML=`<button class="b tl" data-mode="move" aria-label="Move players">${ic('<path d="M12 3v18M3 12h18M12 3L9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>')}<span>Move</span></button>`+
-  STYLES.map(s=>`<button class="b tl" data-style="${s[0]}" aria-label="${s[1]}">${ic(s[2])}<span>${s[1].replace(' draw','')}</span></button>`).join('')+'<hr>'+
+  STYLES.filter(s=>!(sp()&&s[0]==='screen')).map(s=>{const n=sp()&&s[0]==='cut'?'Run':s[1];return `<button class="b tl" data-style="${s[0]}" aria-label="${n}">${ic(s[2])}<span>${n.replace(' draw','')}</span></button>`}).join('')+'<hr>'+
   [['addO','Add','o',1],['remO','Remove','o',0],['addD','Add','d',1],['remD','Remove','d',0]].map(x=>`<button class="b tl" id="${x[0]}" aria-label="${x[1]} ${x[2]==='o'?'offense':'defense'} player"><svg viewBox="0 0 24 24"><circle cx="10" cy="12" r="6.5" ${x[2]==='o'?'fill="currentColor" stroke="none"':''}/><path d="M18 12h5${x[3]?'M20.5 9.5v5':''}" /></svg><span>${x[1]} ${x[2]==='o'?'O':'D'}</span></button>`).join('')+'<hr>'+
   INKS.map(c=>`<button class="sw" data-ink="${c}" style="background:${c}" aria-label="Ink color"></button>`).join('')+'<hr>'+
-  `<button class="b tl" id="u" aria-label="Undo">${ic('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}<span>Undo</span></button><button class="b tl" id="r" aria-label="Redo">${ic('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>')}<span>Redo</span></button><button class="b tl" id="clr" aria-label="Clear drawing on this step">${ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}<span>Clear</span></button>`;
+  `<button class="b tl" id="u" aria-label="Undo">${ic('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}<span>Undo</span></button><button class="b tl" id="r" aria-label="Redo">${ic('<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>')}<span>Redo</span></button><button class="b tl" id="clr" aria-label="Clear drawing on this step">${ic('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}<span>Clear</span></button>`}
 $('#rail').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.mode){mode='move'}
   else if(b.dataset.style){mode='draw';style=b.dataset.style}
@@ -478,14 +529,14 @@ $('#rail').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   else if(b.id==='r'){if(redo.length){undo.push(snap());P=JSON.parse(redo.pop());cur=Math.min(cur,P.steps.length-1);lastCourt=null}}
   else if(b.id==='clr'){edit(()=>{step().draw=[]});return}
   else if(/^(add|rem)[OD]$/.test(b.id)){const k=b.id.endsWith('O')?'oN':'dN',add=b.id.startsWith('add'),n=k==='oN'?nO():nD();
-    if((add&&n>=5)||(!add&&n<=0)){toast(add?'Already 5 on the court':'None left to remove');return}
+    if((add&&n>=maxN())||(!add&&n<=0)){toast(add?`Already ${maxN()} on the ${sp()?'field':'court'}`:'None left to remove');return}
     const slot=(k==='oN'?'o':'d')+(n+1);if(add&&ours(slot)&&bench().length){openPick(slot,'add');return}
     edit(()=>{P[k]=n+(add?1:-1);if(!add){const gone=(k==='oN'?'o':'d')+n;P.steps.forEach(st=>{if(st.ball===gone){const q=st.pos[gone],o=BOFF();st.ball=[q[0]+o[0],q[1]+o[1]]}})}});return}
   render()});
 
 /* pointer: Pencil draws, finger moves (or draws in a drawing tool) */
 function pt(e){const m=$('#view').getScreenCTM().inverse(),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const q=p.matrixTransform(m);return [q.x,q.y]}
-const cl=p=>[r2(Math.max(-1.8,Math.min(85.8,p[0]))),r2(Math.max(-1.8,Math.min(51.8,p[1])))];
+const cl=p=>[r2(Math.max(-1.8,Math.min(85.8,p[0]))),r2(Math.max(-1.8,Math.min((sp()?FW:50)+1.8,p[1])))];
 const act=new Map();let penDown=false,rq=0;
 function eraseAt(p){const st=step(),n=st.draw.length;st.draw=st.draw.filter(d=>!d.pts.some((q,i)=>i&&segD(p,d.pts[i-1],q)<1.2));if(st.draw.length!==n)$('#ink').innerHTML=st.draw.map(inkSVG).join('')}
 function paint(){rq=0;const st=step();drawPlayers(st.pos,ballPt(st.ball,st.pos));drawGhost();$('#live').innerHTML=[...act.values()].filter(a=>a.k==='draw').map(a=>inkSVG({t:style,c:ink,pts:a.pts})).join('')}
@@ -564,7 +615,7 @@ function trimPath(pts,a,b){let L=0;for(let i=1;i<pts.length;i++)L+=dist(pts[i-1]
   const cut=(q,x)=>{let i=1;while(i<q.length){const d=dist(q[i-1],q[i]);if(d>x){const t=x/d;return [[q[i-1][0]+(q[i][0]-q[i-1][0])*t,q[i-1][1]+(q[i][1]-q[i-1][1])*t]].concat(q.slice(i))}x-=d;i++}return q.slice(-2)};
   let q=cut(pts,a);q=cut(q.slice().reverse(),b).reverse();return q.map(p=>[r2(p[0]),r2(p[1])])}
 function mk(o){
-  const half=o.court!=='full',H=p=>half?h2f(p[0],p[1]):[p[0],p[1]],man=!!o.man;
+  const half=o.court!=='full',soc=o.sport==='soccer',H=p=>half&&!soc?h2f(p[0],p[1]):[p[0],p[1]],man=!!o.man;
   const s0={pos:{},ball:o.ball||'o1',draw:[],dur:1.6,att:{},note:o.note};
   for(const id in o.pos)s0.pos[id]=H(o.pos[id]);
   if(man){s0.att=manAtt();follow(s0)}
@@ -573,11 +624,13 @@ function mk(o){
     const A=steps[steps.length-1],B=clone(A),m=x.m||{},w=x.w||{},sc=x.s||[];B.draw=[];B.note=x.n;B.dur=[1,1.6,2,2.5].reduce((a,c)=>Math.abs(c-(x.t||1.6))<Math.abs(a-(x.t||1.6))?c:a);
     for(const id in m)B.pos[id]=H(m[id]);
     if(x.p)B.ball=x.p;if(man)follow(B);
-    for(const id in m){if(id[0]==='d'&&o.side!=='def')continue;let wp=w[id]||[];if(typeof wp[0]==='number')wp=[wp];const pts=[A.pos[id]].concat(wp.map(H),[B.pos[id]]),t=sc.includes(id)?'screen':id===A.ball?'dribble':'cut';
+    for(const id in m){if(id[0]==='d'&&o.side!=='def')continue;let wp=w[id]||[];if(typeof wp[0]==='number')wp=[wp];const pts=[A.pos[id]].concat(wp.map(H),[B.pos[id]]),t=sc.includes(id)?'screen':id===A.ball&&!x.p?'dribble':'cut';
       A.draw.push({t,c:id[0]==='d'&&!man?DI:KI,pts:trimPath(pts,2,t==='screen'?0:.2)})}
-    if(x.p){const a=B.pos[A.ball],b=B.pos[x.p];A.draw.push({t:'pass',c:KI,pts:trimPath([a,b],2,2)})}
+    if(x.p){const a=B.pos[A.ball],b=Array.isArray(x.p)?H(x.p):B.pos[x.p];if(Array.isArray(x.p))B.ball=H(x.p);A.draw.push({t:'pass',c:KI,pts:trimPath([a,b],2,Array.isArray(x.p)?.3:2)})}
     steps.push(B)});
-  return {name:o.name,court:half?'half':'full',side:o.side||'off',oN:5,dN:5,follow:man,steps};
+  const cnt=c=>Math.max(0,...Object.keys(o.pos).filter(k=>k[0]===c).map(k=>+k.slice(1)));
+  const r={name:o.name,court:half?'half':'full',side:o.side||'off',oN:soc?cnt('o'):5,dN:soc?cnt('d'):5,follow:man,steps};
+  if(soc){r.sport='soccer';r.keep=o.keep||[]}return r;
 }
 const FIVE={o1:[25,28],o2:[42,21],o3:[8,21],o4:[45.5,4],o5:[4.5,4]};
 const SAMPLES=[
@@ -651,9 +704,45 @@ const SAMPLES=[
   steps:[{n:'1 V-cuts and catches the inbound. Pivot and look up, don’t dribble into the trap.',m:{o1:[10,40],d1:[7,37],d3:[13,43],d2:[20,26]},w:{o1:[14,31]},p:'o1',t:1.8},
    {n:'4 steps in behind for safety. 5 flashes to the middle. Pass over the trap.',m:{o4:[4,24],o5:[26,27]},w:{o5:[36,22]},p:'o5',t:1.8},
    {n:'5 turns and hits 3 running the sideline. 2 sprints the other lane.',m:{o3:[62,42],o2:[56,10],d4:[45,36],d5:[68,28]},p:'o3',t:2},
-   {n:'3 attacks the middle and passes to 2 for the layup.',m:{o3:[70,32],o2:[77,20],d5:[73,28]},w:{o2:[70,12]},p:'o2',t:2}]})]
+   {n:'3 attacks the middle and passes to 2 for the layup.',m:{o3:[70,32],o2:[77,20],d5:[73,28]},w:{o2:[70,12]},p:'o2',t:2}]})],
+
+ ['Attack','Wall pass (1-2)','Pass, sprint past the defender, get it back.',()=>mk({name:'Wall pass',sport:'soccer',keep:['d1'],
+  pos:{o1:[54,40],o2:[61,33],o3:[66,22],d1:[82,27],d2:[58,42.5],d3:[71,26]},
+  note:'1 has the ball on the right with a defender in front. 2 is close by to help.',
+  steps:[{n:'1 passes to 2 and sprints past the defender.',p:'o2',m:{o1:[66,45],d2:[61,43]},w:{o1:[61,46.5]},t:1.6},
+   {n:'2 plays it first time into the space ahead of 1.',p:'o1',m:{o1:[70,45],d2:[65,43.5]},t:1.4},
+   {n:'1 dribbles toward the goal line. 3 attacks the near post.',m:{o1:[77,43],o3:[77,31],d3:[76,29.5],d2:[71,44]},w:{o3:[71,29]},t:1.8},
+   {n:'Low cross to the near post.',p:'o3',t:1},
+   {n:'3 finishes first time.',p:[84.6,25],t:1}]}),'soccer'],
+ ['Attack','Overlap on the wing','Outside back runs around the winger for a cross.',()=>mk({name:'Overlap on the wing',sport:'soccer',keep:['d1'],
+  pos:{o1:[58,45],o2:[48,47],o3:[64,26],o4:[52,30],d1:[82,27],d2:[63,46],d3:[72,30],d4:[71,21]},
+  note:'1 (winger) has the ball. 2 (outside back) is behind, 3 up top, 4 in the middle.',
+  steps:[{n:'2 overlaps outside 1. 1 carries the ball inside to pull the defender with them.',m:{o2:[66,51.5],o1:[61,40],d2:[63,41.5]},w:{o2:[56,51.5]},t:2},
+   {n:'1 slips the pass down the line to 2.',p:'o2',m:{o2:[70,51.5]},t:1.4},
+   {n:'2 drives toward the goal line. 3 runs to the near post, 4 arrives at the edge of the box.',m:{o2:[76,49],o3:[77,31],o4:[67,30],d3:[77,30.5],d2:[71,47]},w:{o3:[71,29]},t:1.8},
+   {n:'Near post covered? Cut it back to 4.',p:'o4',t:1.2},
+   {n:'4 shoots low to the far post.',p:[84.6,23.5],t:1}]}),'soccer'],
+ ['Attack','Build out from the back','Keeper to center back, up the line, into midfield.',()=>mk({name:'Build out from the back',sport:'soccer',court:'full',keep:['o1'],
+  pos:{o1:[4,27],o2:[16,9],o3:[12,21],o4:[12,33],o5:[16,45],o6:[26,27],d1:[34,22],d2:[34,32],d3:[42,27]},ball:'o1',
+  note:'Keeper has the ball. In 7 v 7 and 9 v 9 the other team must drop behind the build-out line first.',
+  steps:[{n:'Center backs split wide to the edges of the box. Outside backs push up the sidelines.',m:{o3:[9,13],o4:[9,41],o2:[28,5],o5:[28,49],o6:[24,27]},t:2},
+   {n:'Keeper passes to the right center back.',p:'o4',m:{d2:[20,37]},t:1.4},
+   {n:'Pressure comes. Play it up the line to the right back.',p:'o5',m:{d2:[13,40]},t:1.4},
+   {n:'6 checks to the ball. Right back finds 6, who turns and plays forward.',m:{o6:[31,40]},w:{o6:[29,33]},p:'o6',t:1.8}]}),'soccer'],
+ ['Set pieces','Corner kick: near post flick','Near post run flicks it on to the far post.',()=>mk({name:'Corner kick near post',sport:'soccer',keep:['d1'],
+  pos:{o1:[84.4,54.4],o2:[67,22],o3:[66,30],o4:[68,36],o5:[62,27],d1:[82.5,27],d2:[83,32],d3:[77,30],d4:[77,24],d5:[75,35],d6:[70,27]},ball:'o1',
+  note:'Corner from the right. 2, 3 and 4 wait outside the box, 5 at the top.',
+  steps:[{n:'Runs start as 1 kicks: 3 to the near post, 2 to the far post, 4 to the penalty spot.',m:{o3:[79,32],o2:[79,22],o4:[74,29],d3:[79,30],d4:[78,23.5]},w:{o3:[74,34]},p:'o3',t:1.8},
+   {n:'3 flicks it on across the goal to 2 at the far post.',p:'o2',t:1.2},
+   {n:'2 finishes. 5 stays at the edge for any clearance.',p:[84.6,25],m:{o5:[66,30]},t:1}]}),'soccer'],
+ ['Defense','Back four shift','Pressure the ball, slide together, keep the line flat.',()=>mk({name:'Back four shift',sport:'soccer',side:'def',keep:['d1'],
+  pos:{o1:[50,27],o2:[56,8],o3:[56,46],o4:[62,27],d1:[82,27],d2:[68,14],d3:[70,23],d4:[70,31],d5:[68,40],d6:[58,20],d7:[58,34]},ball:'o1',
+  note:'Back four in a flat line about 5 yards apart, two midfielders in front, keeper behind.',
+  steps:[{n:'Ball goes wide: the nearest defender steps up to pressure. Everyone else slides over together and tucks in.',p:'o3',m:{d5:[61,43],d4:[66,35],d3:[68,28],d2:[67,20],d7:[56,40],d6:[57,29]},t:1.8},
+   {n:'Ball back to the middle: slide back across and step up together.',p:'o1',m:{d5:[64,40],d4:[65,31],d3:[65,23],d2:[64,14],d6:[56,20],d7:[56,34]},t:1.8},
+   {n:'Switched to the other wing: mirror it. Stay connected, keep the line flat.',p:'o2',m:{d2:[61,11],d3:[66,19],d4:[68,27],d5:[67,35],d6:[56,15],d7:[57,26]},t:2}]}),'soccer']
 ];
-function openSample(i){const x=SAMPLES[i],d=x[3]();d.name=x[1];edit(()=>{P=d;P.id=nid();P.team=S.tid;P.tmpl=1;cur=0;lastCourt=null});closeSheets();toast(`${x[1]} loaded. Tap Walk through to step through it.`)}
+function openSample(i){const x=SAMPLES[i],d=x[3]();d.name=x[1];if(d.sport)d.fmt=team().fmt||'11';edit(()=>{P=d;P.id=nid();P.team=S.tid;P.tmpl=1;cur=0;lastCourt=null});closeSheets();toast(`${x[1]} loaded. Tap Walk through to step through it.`)}
 
 /* key */
 function keyUI(){const k=$('#key');k.hidden=!S.key;if(!S.key)return;
@@ -661,12 +750,13 @@ function keyUI(){const k=$('#key');k.hidden=!S.key;if(!S.key)return;
   const dot=(f,st)=>`<svg viewBox="-2 -2 4 4"><circle r="1.5" fill="${f}" stroke="${st}" stroke-width=".45"/></svg>`;
   k.innerHTML=`<b>Key</b><span>${m('cut')}Cut (player moves)</span><span>${m('pass')}Pass</span><span>${m('dribble')}Dribble</span><span>${m('screen')}Screen</span><span>${dot(colOf('o1'),'#fff')}Offense</span><span>${dot('#fff',colOf('d1'))}Defense</span>`}
 $('#newp').onclick=()=>{if(playing)stop();const s=$('#sh-new'),open=s.hidden;closeSheets();if(open){fill.new();s.hidden=false}};
-function startNew(kind,court){court=court||P.court;
-  edit(()=>{const st=newStep('5 out');
-    if(kind==='blank'){P={name:'',team:S.tid,court,side:P.side||'off',oN:0,dN:0,steps:[st]};st.ball=h2f(25,32)}
-    else P={name:'',team:S.tid,court,side:kind,oN:5,dN:5,steps:[st]};
+const teamSoc=t=>(t||team()).sport==='soccer';
+function startNew(kind,court){court=court||P.court;const so=teamSoc();
+  edit(()=>{const np={name:'',team:S.tid,court,side:kind==='blank'?(P.side||'off'):kind};if(so){np.sport='soccer';np.fmt=team().fmt||'11'}P=np;
+    const st=newStep('5 out');P.steps=[st];
+    if(kind==='blank'){P.oN=0;P.dN=0;st.ball=so?[court==='half'?62:42,FW/2]:h2f(25,32)}else{P.oN=maxN();P.dN=maxN()}
     cur=0});
-  closeSheets();toast(kind==='blank'?'Blank court. Use Add in the tool bar to put players on.':'Set up starting spots, then tap + Step.');
+  closeSheets();toast(kind==='blank'?(so?'Blank field':'Blank court')+'. Use Add in the tool bar to put players on.':'Set up starting spots, then tap + Step.');
 }
 
 /* video export */
@@ -680,7 +770,7 @@ async function exportVideo(){
   if(P.steps.length<2){toast('Add a second step first, then save a video.');return}
   const mime=window.MediaRecorder&&['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
   if(!mime||!HTMLCanvasElement.prototype.captureStream){toast('This browser can’t record video.');return}
-  const half=P.court==='half',vb=half?[-3,-4,56,49]:[-2.5,-2.5,89,55],k=half?20:16,W=Math.round(vb[2]*k/2)*2,Hc=Math.round(vb[3]*k/2)*2,CAP=120,H=Hc+CAP;
+  const half=P.court==='half',vb=VB(half),k=half?20:16,W=Math.round(vb[2]*k/2)*2,Hc=Math.round(vb[3]*k/2)*2,CAP=120,H=Hc+CAP;
   const T=p=>half?[(p[1]-vb[0])*k,(84-p[0]-vb[1])*k]:[(p[0]-vb[0])*k,(p[1]-vb[1])*k];
   const wrap=inner=>`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hc}" viewBox="${vb.join(' ')}"><g ${half?'transform="matrix(0,-1,1,0,0,84)"':''}>${courtSVG()}${inner}</g></svg>`;
   const ov=document.createElement('div');ov.className='rec';ov.innerHTML='<div><b>Recording video…</b><canvas></canvas><span class="lbl" id="recp"></span><button class="b" id="recx">Cancel</button></div>';
@@ -692,10 +782,11 @@ async function exportVideo(){
     ctx.drawImage(img,0,0);
     const one=id=>{const p=pos[id];if(!p)return;const q=T(p),off=id[0]==='o',col=colOf(id),lab=label(id);
       ctx.beginPath();ctx.arc(q[0]+.18*k,q[1]+.3*k,R,0,7);ctx.fillStyle='rgba(0,0,0,.22)';ctx.fill();
-      ctx.beginPath();ctx.arc(q[0],q[1],R,0,7);ctx.fillStyle=off?col:'#fff';ctx.fill();ctx.lineWidth=(off?.28:.45)*k;ctx.strokeStyle=off?(lum(col)>.8?'#16181d':'#fff'):col;ctx.stroke();
+      ctx.beginPath();if(keeper(id)&&ctx.roundRect)ctx.roundRect(q[0]-R,q[1]-R,2*R,2*R,R*.45);else ctx.arc(q[0],q[1],R,0,7);ctx.fillStyle=off?col:'#fff';ctx.fill();ctx.lineWidth=(off?.28:.45)*k;ctx.strokeStyle=off?(lum(col)>.8?'#16181d':'#fff'):col;ctx.stroke();
       const fs=(lab.length<=2?R*1.05:Math.max(.5*k,R*2.3/lab.length));ctx.font=`800 ${fs}px ${fam}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=off?(lum(col)>.62?'#16181d':'#fff'):col;ctx.fillText(lab,q[0],q[1]+fs*.04)};
     DIDS.slice(0,nD()).forEach(one);OIDS.slice(0,nO()).forEach(one);
-    if(bp){const q=T(bp);ctx.beginPath();ctx.arc(q[0],q[1],.9*k,0,7);ctx.fillStyle='#ef7d22';ctx.fill();ctx.lineWidth=.12*k;ctx.strokeStyle='#4a2306';ctx.stroke();ctx.beginPath();ctx.moveTo(q[0]-.9*k,q[1]);ctx.lineTo(q[0]+.9*k,q[1]);ctx.moveTo(q[0],q[1]-.9*k);ctx.lineTo(q[0],q[1]+.9*k);ctx.lineWidth=.08*k;ctx.stroke()}
+    if(bp&&sp()){const q=T(bp);ctx.beginPath();ctx.arc(q[0],q[1],.9*k,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=.12*k;ctx.strokeStyle='#16181d';ctx.stroke();ctx.beginPath();for(let i=0;i<5;i++){const t=-Math.PI/2+i*Math.PI*2/5;ctx.lineTo(q[0]+Math.cos(t)*.36*k,q[1]+Math.sin(t)*.36*k)}ctx.closePath();ctx.fillStyle='#16181d';ctx.fill()}
+    else if(bp){const q=T(bp);ctx.beginPath();ctx.arc(q[0],q[1],.9*k,0,7);ctx.fillStyle='#ef7d22';ctx.fill();ctx.lineWidth=.12*k;ctx.strokeStyle='#4a2306';ctx.stroke();ctx.beginPath();ctx.moveTo(q[0]-.9*k,q[1]);ctx.lineTo(q[0]+.9*k,q[1]);ctx.moveTo(q[0],q[1]-.9*k);ctx.lineTo(q[0],q[1]+.9*k);ctx.lineWidth=.08*k;ctx.stroke()}
     ctx.fillStyle='#16181d';ctx.fillRect(0,Hc,W,CAP);
     ctx.textAlign='left';ctx.textBaseline='top';ctx.fillStyle='#ff8a3d';ctx.font=`700 24px ${fam}`;ctx.fillText(`${P.name||'Play'}  ·  Step ${si+1} of ${P.steps.length}`,24,Hc+16);
     ctx.fillStyle='#fff';ctx.font=`600 30px ${fam}`;let line='',y=Hc+50;for(const w of (note||'').split(/\s+/)){const t=line?line+' '+w:w;if(ctx.measureText(t).width>W-48&&line){ctx.fillText(line,24,y);line=w;y+=34;if(y>Hc+CAP-30)break}else line=t}if(line&&y<=Hc+CAP-30)ctx.fillText(line,24,y);
@@ -732,13 +823,13 @@ $('#walk').onclick=()=>setPresent(true);$('#pX').onclick=()=>setPresent(false);$
 
 /* play sheet: print / PDF, or a picture to share */
 function stepSVG(k,w){const half=P.court==='half',st=P.steps[k];ensure(st);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${half?'-3 -4 56 49':'-2.5 -2.5 89 55'}"${w?` width="${w}" height="${Math.round(w*(half?49/56:55/89))}"`:''}><g${half?' transform="matrix(0,-1,1,0,0,84)"':''}>${courtSVG('Whiteboard','pk'+k,'#e9ecef')}${ghostSVG(k?P.steps[k-1]:null,st,false)}${st.draw.map(inkSVG).join('')}${playersSVG(st.pos,ballPt(st.ball,st.pos))}</g></svg>`}
-const sheetMeta=()=>`${P.court==='half'?'Half':'Full'} court · ${P.side==='def'?'We’re on defense':'We’re on offense'} · ${P.steps.length} step${P.steps.length>1?'s':''}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB(half).join(' ')}"${w?` width="${w}" height="${Math.round(w*VB(half)[3]/VB(half)[2])}"`:''}><g${half?' transform="matrix(0,-1,1,0,0,84)"':''}>${courtSVG('Whiteboard','pk'+k,'#e9ecef')}${ghostSVG(k?P.steps[k-1]:null,st,false)}${st.draw.map(inkSVG).join('')}${playersSVG(st.pos,ballPt(st.ball,st.pos))}</g></svg>`}
+const sheetMeta=()=>`${P.court==='half'?'Half':'Full'} ${sp()?'field · '+fmt().name:'court'} · ${sp()?(P.side==='def'?'We’re defending':'We’re attacking'):(P.side==='def'?'We’re on defense':'We’re on offense')} · ${P.steps.length} step${P.steps.length>1?'s':''}`;
 function printPlay(){closeSheets();if(playing)stop();
   $('#print').innerHTML=`<h1>${esc(P.name||'Untitled play')}</h1><p class="sub">${sheetMeta()}</p><div class="pgrid">${P.steps.map((st,k)=>`<div class="pcell">${stepSVG(k)}<p><b>Step ${k+1}:</b> ${esc(st.note||'')}</p></div>`).join('')}</div>`;
   setTimeout(()=>{try{window.print()}catch(e){toast('Printing isn’t available here. Try Share as picture.')}},60)}
 async function sharePic(){closeSheets();if(playing)stop();
-  const half=P.court==='half',n=P.steps.length,cols=n>1?2:1,W=2000,pad=40,cw=Math.round((W-pad*(cols+1))/cols),ch=Math.round(cw*(half?49/56:55/89)),noteH=130,top=160,rows=Math.ceil(n/cols),H=top+rows*(ch+noteH+pad);
+  const half=P.court==='half',n=P.steps.length,cols=n>1?2:1,W=2000,pad=40,cw=Math.round((W-pad*(cols+1))/cols),ch=Math.round(cw*VB(half)[3]/VB(half)[2]),noteH=130,top=160,rows=Math.ceil(n/cols),H=top+rows*(ch+noteH+pad);
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),fam='-apple-system,BlinkMacSystemFont,system-ui,Helvetica,Arial,sans-serif';
   x.fillStyle='#fff';x.fillRect(0,0,W,H);x.textBaseline='top';x.fillStyle='#16181d';x.font=`800 56px ${fam}`;x.fillText(P.name||'Untitled play',pad,40);x.fillStyle='#5d6470';x.font=`500 30px ${fam}`;x.fillText(sheetMeta(),pad,108);
   for(let k=0;k<n;k++){const X=pad+(k%cols)*(cw+pad),Y=top+Math.floor(k/cols)*(ch+noteH+pad);let img;
@@ -777,7 +868,7 @@ async function takeLink(){const m=/#play=([zj][\w-]+)/.exec(location.hash);if(!m
   try{d=await unpackPlay(m[1]);if(!Array.isArray(d.steps)||!d.steps.length)throw 0}catch(e){toast('That play link didn’t work. Ask for it again.');return}
   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   const ov=document.createElement('div');ov.className='rec';ov.style.position='fixed';ov.style.zIndex=40;
-  ov.innerHTML=`<div><b>Play shared with you</b><span style="font-size:20px;font-weight:700">${esc(d.name||'Unnamed play')}</span><span class="lbl">${d.steps.length} steps · ${d.court==='full'?'full':'half'} court</span><label class="lbl" style="display:grid;gap:4px;justify-items:center">Add it to<select id="lkteam">${S.teams.map(t=>`<option value="${t.id}"${t.id===S.tid?' selected':''}>${esc(t.name)}</option>`).join('')}</select></label><button class="b go" id="lkadd">Add and open</button><button class="b" id="lkx">Not now</button></div>`;
+  ov.innerHTML=`<div><b>Play shared with you</b><span style="font-size:20px;font-weight:700">${esc(d.name||'Unnamed play')}</span><span class="lbl">${d.steps.length} steps · ${d.court==='full'?'full':'half'} ${d.sport==='soccer'?'field':'court'}</span><label class="lbl" style="display:grid;gap:4px;justify-items:center">Add it to<select id="lkteam">${S.teams.map(t=>`<option value="${t.id}"${t.id===S.tid?' selected':''}>${esc(t.name)}</option>`).join('')}</select></label><button class="b go" id="lkadd">Add and open</button><button class="b" id="lkx">Not now</button></div>`;
   document.body.appendChild(ov);ov.querySelector('#lkx').onclick=()=>ov.remove();
   ov.querySelector('#lkadd').onclick=()=>{const tid=ov.querySelector('#lkteam').value;ov.remove();if(tid!==S.tid)useTeam(tid);const L=plays(),id=nid(),name=(d.name||'').trim()||'Shared play';d.id=id;d.team=tid;d.name=name;d.court=d.court==='full'?'full':'half';L.unshift({id,name,team:tid,data:clone(d)});store.set('bbw.plays',L);$('#home').hidden=true;edit(()=>{P=d;cur=0;lastCourt=null});toast('Added “'+name+'” to '+team().name)}}
 window.addEventListener('hashchange',takeLink);
@@ -788,9 +879,11 @@ const gSave=()=>store.set('bbw.game',G);
 const mmss=t=>{t=Math.max(0,Math.ceil(t-1e-6));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 const npOf=g=>g&&g.np===2?2:4;
 const perName=(n,g)=>{g=g||G;const np=npOf(g);return n<=np?(np===2?'H':'Q')+n:'OT'+(n-np>1?n-np:'')};
-const bonusAt=f=>npOf(G)===2?(f>=10?'double bonus':f>=7?'bonus':''):(f>=5?'bonus':'');
+const gSoc=g=>(g||G)&&(g||G).sport==='soccer',onN=()=>gSoc()?(G.onN||11):5;
+const bonusAt=f=>gSoc()?'':npOf(G)===2?(f>=10?'double bonus':f>=7?'bonus':''):(f>=5?'bonus':'');
 const tfKey=n=>String(Math.min(n,npOf(G)));
-function gNew(){const t=team();G={id:nid(),team:t.id,tname:t.name,opp:'',date:Date.now(),np:S.gnp===2?2:4,per:1,len:S.glen||(S.gnp===2?960:480),ot:240,clock:S.glen||(S.gnp===2?960:480),run:false,last:0,us:0,them:0,usF:{},themF:{},on:[],ros:[],pl:{}};gSyncRoster();gHist=[];gSave()}
+function gNew(){const t=team();G={id:nid(),team:t.id,tname:t.name,opp:'',date:Date.now(),np:S.gnp===2?2:4,per:1,len:S.glen||(S.gnp===2?960:480),ot:240,clock:S.glen||(S.gnp===2?960:480),run:false,last:0,us:0,them:0,usF:{},themF:{},on:[],ros:[],pl:{}};
+  if(teamSoc(t)){const len=S.gslen||1800;Object.assign(G,{sport:'soccer',onN:(SFMT[t.fmt]||SFMT['11']).n,np:2,len,clock:len,ot:300})}gSyncRoster();gHist=[];gSave()}
 function gSyncRoster(){if(!G)return;const t=S.teams.find(x=>x.id===G.team)||team(),src=t.roster||[],ids=new Set(src.map(x=>x.id));
   const keep=G.ros.filter(x=>!ids.has(x.id)&&(G.on.includes(x.id)||(G.pl[x.id]&&(G.pl[x.id].pts||G.pl[x.id].f||G.pl[x.id].sec>1))));
   G.ros=src.map((x,i)=>({id:x.id,label:x.label.trim()||'#'+(i+1)})).concat(keep);G.ros.forEach(x=>{if(!G.pl[x.id])G.pl[x.id]={pts:0,f:0,sec:0}});G.tname=t.name}
@@ -805,26 +898,26 @@ function gBonus(f){return f>=5?' · bonus':''}
 function gRender(){if(!G||$('#game').hidden)return;gUpdate();gSyncRoster();
   const k=tfKey(G.per),uf=G.usF[k]||0,tf=G.themF[k]||0,lab=id=>(G.ros.find(x=>x.id===id)||{label:'?'}).label;
   const card=x=>{const p=G.pl[x.id],on=G.on.includes(x.id),out=p.f>=5,pend=gPend&&(gPend.id===x.id);
-    return `<div class="gp${on?' on':''}${out?' fo':''}${pend?' pend':''}"><button class="gpb" data-gp="${x.id}"><span class="gl">${esc(x.label)}</span><span class="gm"><span data-min="${x.id}">${mmss(p.sec)}</span> min · ${p.pts} pts</span>${on?`<span class="gm">on for <span data-st="${x.id}">${mmss(p.st||0)}</span></span>`:''}</button><div class="gfr"><span class="gfd" aria-label="${p.f} fouls">${[1,2,3,4,5].map(i=>`<i class="${i<=p.f?'x':''}"></i>`).join('')}</span><button class="b gfb" data-gfoul="${x.id}">+ Foul</button></div>${out?'<span class="gfo">Fouled out</span>':''}</div>`};
+    return `<div class="gp${on?' on':''}${out?' fo':''}${pend?' pend':''}"><button class="gpb" data-gp="${x.id}"><span class="gl">${esc(x.label)}</span><span class="gm"><span data-min="${x.id}">${mmss(p.sec)}</span> min · ${gSoc()?p.pts+' goal'+(p.pts===1?'':'s'):p.pts+' pts'}</span>${on?`<span class="gm">on for <span data-st="${x.id}">${mmss(p.st||0)}</span></span>`:''}</button>${gSoc()?'':`<div class="gfr"><span class="gfd" aria-label="${p.f} fouls">${[1,2,3,4,5].map(i=>`<i class="${i<=p.f?'x':''}"></i>`).join('')}</span><button class="b gfb" data-gfoul="${x.id}">+ Foul</button></div>`}${out?'<span class="gfo">Fouled out</span>':''}</div>`};
   const onP=G.ros.filter(x=>G.on.includes(x.id)),bench=G.ros.filter(x=>!G.on.includes(x.id));
   let hint='';
-  if(gPend&&gPend.k==='score')hint=`<b>Who scored ${gPend.n}?</b> ${onP.map(x=>`<button class="b" data-gsc="${x.id}">${esc(x.label)}</button>`).join('')}<button class="b" data-gsc="">Not sure</button><button class="b" data-gcancel>Cancel</button>`;
+  if(gPend&&gPend.k==='score')hint=`<b>Who scored${gSoc()?'':' '+gPend.n}?</b> ${onP.map(x=>`<button class="b" data-gsc="${x.id}">${esc(x.label)}</button>`).join('')}<button class="b" data-gsc="">Not sure</button><button class="b" data-gcancel>Cancel</button>`;
   else if(gPend&&gPend.k==='in')hint=`<b>${esc(lab(gPend.id))} comes in. Tap who comes out.</b><button class="b" data-gcancel>Cancel</button>`;
   else if(gPend&&gPend.k==='out')hint=`<b>${esc(lab(gPend.id))} comes out. Tap who goes in.</b><button class="b" data-gsit>Just sit ${esc(lab(gPend.id))}</button><button class="b" data-gcancel>Cancel</button>`;
   else if(!G.ros.length)hint='<b>Add players to the roster in Settings, then start a new game.</b>';
-  else if(G.on.length<5)hint=`<b>Tap ${5-G.on.length} more player${G.on.length===4?'':'s'} to put them on the court.</b>`;
+  else if(G.on.length<onN())hint=`<b>Tap ${onN()-G.on.length} more player${G.on.length===onN()-1?'':'s'} to put them on the ${gSoc()?'field':'court'}.</b>`;
   else hint='<span class="lbl">Tap a player to sub. Score buttons ask who scored.</span>';
-  const adj=gAdj?`<div class="row gadj">${[-60,-10,-1,1,10,60].map(d=>`<button class="b" data-gclk="${d}">${d>0?'+':'−'}${Math.abs(d)>=60?'1:00':'0:'+String(Math.abs(d)).padStart(2,'0')}</button>`).join('')}</div><div class="row gadj"><span class="lbl">Game has</span><div class="seg"><button class="b" data-gfmt="4" aria-pressed="${npOf(G)===4}">4 quarters</button><button class="b" data-gfmt="2" aria-pressed="${npOf(G)===2}">2 halves</button></div></div><div class="row gadj"><span class="lbl">${npOf(G)===2?'Half':'Quarter'} length</span>${(npOf(G)===2?[14,16,18,20]:[6,7,8]).map(m=>`<button class="b" data-glen="${m}" aria-pressed="${G.len===m*60}">${m} min</button>`).join('')}</div>`:'';
+  const adj=gAdj?`<div class="row gadj">${[-60,-10,-1,1,10,60].map(d=>`<button class="b" data-gclk="${d}">${d>0?'+':'−'}${Math.abs(d)>=60?'1:00':'0:'+String(Math.abs(d)).padStart(2,'0')}</button>`).join('')}</div>${gSoc()?'':`<div class="row gadj"><span class="lbl">Game has</span><div class="seg"><button class="b" data-gfmt="4" aria-pressed="${npOf(G)===4}">4 quarters</button><button class="b" data-gfmt="2" aria-pressed="${npOf(G)===2}">2 halves</button></div></div>`}<div class="row gadj"><span class="lbl">${npOf(G)===2?'Half':'Quarter'} length</span>${(gSoc()?[20,25,30,35,40,45]:npOf(G)===2?[14,16,18,20]:[6,7,8]).map(m=>`<button class="b" data-glen="${m}" aria-pressed="${G.len===m*60}">${m} min</button>`).join('')}</div>`:'';
   $('#game').innerHTML=`<div class="gw"><div class="gtop"><button class="b" data-gexit aria-label="Home">${ic('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>')}<span class="gtx">Home</span></button><b class="gt">${esc(G.tname)} vs</b><input id="gopp" type="text" maxlength="30" placeholder="Opponent" value="${esc(G.opp)}" enterkeyhint="done"><div class="gacts"><button class="b" data-gundo ${gHist.length?'':'disabled'}>${ic('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>')}Undo</button><button class="b" data-gbox>Box score</button><button class="b" data-gend>End game</button></div></div>
-  <div class="gsb"><div class="gside"><span class="gname">${esc(G.tname)}</span><span class="gscore">${G.us}</span><div class="row">${[1,2,3].map(n=>`<button class="b gbig" data-gus="${n}">+${n}</button>`).join('')}</div><span class="lbl">Team fouls ${uf}${bonusAt(uf)?' · they’re in the '+bonusAt(uf):''}</span></div>
+  <div class="gsb"><div class="gside"><span class="gname">${esc(G.tname)}</span><span class="gscore">${G.us}</span><div class="row">${gSoc()?'<button class="b gbig" data-gus="1">+ Goal</button>':[1,2,3].map(n=>`<button class="b gbig" data-gus="${n}">+${n}</button>`).join('')}</div>${gSoc()?'':`<span class="lbl">Team fouls ${uf}${bonusAt(uf)?' · they’re in the '+bonusAt(uf):''}</span>`}</div>
   <div class="gmid"><div class="row"><button class="b" data-gper="-1" aria-label="Previous period">${ic('<path d="M15 5l-7 7 7 7"/>')}</button><b class="gpn">${perName(G.per)}</b><button class="b" data-gper="1" aria-label="Next period">${ic('<path d="M9 5l7 7-7 7"/>')}</button></div><span class="gclock${G.run?' run':''}" id="gClock">${mmss(G.clock)}</span><div class="row"><button class="b ${G.run?'':'go'} gbig grun" data-grun>${G.run?'Stop clock':'Start clock'}</button><button class="b" data-gadj aria-pressed="${gAdj}">Adjust</button></div>${adj}</div>
-  <div class="gside"><span class="gname">${esc(G.opp||'Opponent')}</span><span class="gscore">${G.them}</span><div class="row">${[1,2,3].map(n=>`<button class="b gbig" data-gthem="${n}">+${n}</button>`).join('')}</div><span class="lbl">Team fouls ${tf}${bonusAt(tf)?' · we’re in the '+bonusAt(tf):''} <button class="b" data-gtf="1">+F</button><button class="b" data-gtf="-1">−F</button></span></div></div>
+  <div class="gside"><span class="gname">${esc(G.opp||'Opponent')}</span><span class="gscore">${G.them}</span><div class="row">${gSoc()?'<button class="b gbig" data-gthem="1">+ Goal</button>':[1,2,3].map(n=>`<button class="b gbig" data-gthem="${n}">+${n}</button>`).join('')}</div>${gSoc()?'':`<span class="lbl">Team fouls ${tf}${bonusAt(tf)?' · we’re in the '+bonusAt(tf):''} <button class="b" data-gtf="1">+F</button><button class="b" data-gtf="-1">−F</button></span>`}</div></div>
   <div class="seg gtabs" role="tablist"><button class="b" data-gview="court" aria-pressed="${gView==='court'}">Players</button><button class="b" data-gview="min" aria-pressed="${gView==='min'}">Playing time</button></div>
   ${gView==='min'?gMinutes():`<div class="ghint">${hint}</div>
-  <h2>On the court</h2><div class="gpl">${onP.map(card).join('')||'<p class="empty">Nobody yet.</p>'}</div>
-  <h2>Bench</h2><div class="gpl">${bench.map(card).join('')||'<p class="empty">Everyone is on the court.</p>'}</div>`}</div>`;
+  <h2>On the ${gSoc()?'field':'court'}</h2><div class="gpl">${onP.map(card).join('')||'<p class="empty">Nobody yet.</p>'}</div>
+  <h2>Bench</h2><div class="gpl">${bench.map(card).join('')||`<p class="empty">Everyone is on the ${gSoc()?'field':'court'}.</p>`}</div>`}</div>`;
 }
-function gSuggest(){if(G.on.length<5)return null;const ok=G.ros.filter(x=>!G.on.includes(x.id)&&G.pl[x.id].f<5);if(!ok.length)return null;
+function gSuggest(){if(G.on.length<onN())return null;const ok=G.ros.filter(x=>!G.on.includes(x.id)&&G.pl[x.id].f<5);if(!ok.length)return null;
   const inn=ok.reduce((a,x)=>G.pl[x.id].sec<G.pl[a.id].sec?x:a),out=G.ros.filter(x=>G.on.includes(x.id)).reduce((a,x)=>G.pl[x.id].sec>G.pl[a.id].sec?x:a);
   return G.pl[out.id].sec-G.pl[inn.id].sec>=45?{inn,out}:null}
 function gMinutes(){const R=G.ros.map(x=>({x,p:G.pl[x.id],on:G.on.includes(x.id)})).sort((a,b)=>b.p.sec-a.p.sec||a.x.label.localeCompare(b.x.label));
@@ -833,10 +926,10 @@ function gMinutes(){const R=G.ros.map(x=>({x,p:G.pl[x.id],on:G.on.includes(x.id)
   return `${sg?`<div class="ghint"><span><b>Suggested sub:</b> ${esc(sg.inn.label)} (${mmss(G.pl[sg.inn.id].sec)}) in for ${esc(sg.out.label)} (${mmss(G.pl[sg.out.id].sec)})</span><button class="b go" data-gsug="${sg.inn.id}|${sg.out.id}">Make this sub</button></div>`:`<div class="ghint"><span class="lbl">${tot?'Playing time is close to even right now.':'Start the clock to track playing time.'}</span></div>`}
   <p class="lbl" style="margin:10px 2px">Even share so far: <b>${mmss(fair)}</b> each. Most at the top. The line on each bar is the even share.</p>
   <div class="gmt">${R.map(r=>`<div class="gmr${r.on?' on':''}${r.p.f>=5?' fo':''}"><span class="gmn">${r.on?'<i class="gdot"></i>':''}${esc(r.x.label)}</span><span class="gmb"><i style="width:${(r.p.sec/max*100).toFixed(1)}%"></i><b style="left:${(fair/max*100).toFixed(1)}%"></b></span><span class="gmv">${mmss(r.p.sec)}</span>${diff(r.p.sec-fair)}</div>`).join('')}</div>
-  <p class="lbl" style="margin-top:8px"><i class="gdot"></i> on the court now</p>`}
-function gBoxText(g){const r=g.ros.map(x=>{const p=g.pl[x.id];return `${x.label}: ${mmss(p.sec)} min, ${p.pts} pts, ${p.f} fouls`});return `${g.tname} ${g.us}, ${g.opp||'Opponent'} ${g.them}${g.done?' (final)':' ('+perName(g.per,g)+' '+mmss(g.clock)+')'}\n${new Date(g.date).toLocaleDateString()}\n\n${r.join('\n')}`}
+  <p class="lbl" style="margin-top:8px"><i class="gdot"></i> on the ${gSoc()?'field':'court'} now</p>`}
+function gBoxText(g){const r=g.ros.map(x=>{const p=g.pl[x.id];return gSoc(g)?`${x.label}: ${mmss(p.sec)} min, ${p.pts} goal${p.pts===1?'':'s'}`:`${x.label}: ${mmss(p.sec)} min, ${p.pts} pts, ${p.f} fouls`});return `${g.tname} ${g.us}, ${g.opp||'Opponent'} ${g.them}${g.done?' (final)':' ('+perName(g.per,g)+' '+mmss(g.clock)+')'}\n${new Date(g.date).toLocaleDateString()}\n\n${r.join('\n')}`}
 function gBox(g){const ov=document.createElement('div');ov.className='rec';ov.style.position='fixed';ov.style.zIndex=40;
-  ov.innerHTML=`<div style="justify-items:stretch;text-align:left;width:min(520px,100%)"><b style="font-size:19px">${esc(g.tname)} ${g.us}, ${esc(g.opp||'Opponent')} ${g.them}</b><span class="lbl">${new Date(g.date).toLocaleDateString()} · ${g.done?'Final':perName(g.per,g)+' '+mmss(g.clock)}</span><table class="gbx"><tr><th>Player</th><th>Min</th><th>Pts</th><th>Fouls</th></tr>${g.ros.map(x=>{const p=g.pl[x.id];return `<tr><td>${esc(x.label)}</td><td>${mmss(p.sec)}</td><td>${p.pts}</td><td>${p.f}</td></tr>`}).join('')}<tr><td><b>Team</b></td><td></td><td><b>${g.us}</b></td><td><b>${g.ros.reduce((a,x)=>a+g.pl[x.id].f,0)}</b></td></tr></table><div class="row"><button class="b go" data-bshare>Share</button><button class="b" data-bx>Close</button></div></div>`;
+  ov.innerHTML=`<div style="justify-items:stretch;text-align:left;width:min(520px,100%)"><b style="font-size:19px">${esc(g.tname)} ${g.us}, ${esc(g.opp||'Opponent')} ${g.them}</b><span class="lbl">${new Date(g.date).toLocaleDateString()} · ${g.done?'Final':perName(g.per,g)+' '+mmss(g.clock)}</span><table class="gbx"><tr><th>Player</th><th>Min</th><th>${gSoc(g)?'Goals':'Pts'}</th>${gSoc(g)?'':'<th>Fouls</th>'}</tr>${g.ros.map(x=>{const p=g.pl[x.id];return `<tr><td>${esc(x.label)}</td><td>${mmss(p.sec)}</td><td>${p.pts}</td>${gSoc(g)?'':`<td>${p.f}</td>`}</tr>`}).join('')}<tr><td><b>Team</b></td><td></td><td><b>${g.us}</b></td>${gSoc(g)?'':`<td><b>${g.ros.reduce((a,x)=>a+g.pl[x.id].f,0)}</b></td>`}</tr></table><div class="row"><button class="b go" data-bshare>Share</button><button class="b" data-bx>Close</button></div></div>`;
   document.body.appendChild(ov);ov.querySelector('[data-bx]').onclick=()=>ov.remove();
   ov.querySelector('[data-bshare]').onclick=()=>{const t=gBoxText(g);if(navigator.share)navigator.share({title:'Box score',text:t}).catch(()=>{});else(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Box score copied'),()=>toast('Couldn’t copy'))}}
 function gameHome(){const past=(store.get('bbw.games')||[]).filter(g=>g.team===S.tid);
@@ -855,7 +948,7 @@ $('#game').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if('gadj' in d){gAdj=!gAdj;gRender();return}
   if(d.gclk){gUpdate();G.clock=Math.max(0,Math.min(G.per<=npOf(G)?G.len:G.ot,G.clock+ +d.gclk));gSave();gRender();return}
   if(d.gfmt){const np=+d.gfmt;if(np===npOf(G))return;const fresh=G.per===1&&!G.run&&G.clock===G.len;G.np=np;S.gnp=np;G.len=np===2?960:480;S.glen=G.len;store.set('bbw.set',S);if(G.per>np+1)G.per=np+1;if(fresh||G.per===1&&!G.run)G.clock=G.len;G.usF={};G.themF={};gSave();gRender();return}
-  if(d.glen){const was=G.len;G.len=+d.glen*60;if(G.per<=npOf(G)&&!G.run&&G.clock===was)G.clock=G.len;S.glen=G.len;store.set('bbw.set',S);gSave();gRender();return}
+  if(d.glen){const was=G.len;G.len=+d.glen*60;if(G.per<=npOf(G)&&!G.run&&G.clock===was)G.clock=G.len;if(gSoc())S.gslen=G.len;else S.glen=G.len;store.set('bbw.set',S);gSave();gRender();return}
   if(d.gper){const n=G.per+ +d.gper;if(n<1)return;gDo(()=>{gUpdate();G.run=false;G.per=n;G.clock=n<=npOf(G)?G.len:G.ot});return}
   if(d.gus){if(!G.on.length){gDo(()=>{G.us+= +d.gus})}else{gPend={k:'score',n:+d.gus};gRender()}return}
   if(d.gsc!==undefined){const n=gPend.n;gPend=null;gDo(()=>{G.us+=n;if(d.gsc&&G.pl[d.gsc])G.pl[d.gsc].pts+=n});return}
@@ -870,7 +963,7 @@ $('#game').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
     if(gPend&&gPend.k==='out'&&!on){if(G.pl[id].f>=5){toast('That player fouled out');return}const out=gPend.id;gPend=null;gDo(()=>{G.on=G.on.map(x=>x===out?id:x)});return}
     if(on){gPend={k:'out',id};gRender();return}
     if(G.pl[id].f>=5){toast('That player fouled out');return}
-    if(G.on.length<5){gDo(()=>{G.on.push(id)});return}
+    if(G.on.length<onN()){gDo(()=>{G.on.push(id)});return}
     gPend={k:'in',id};gRender();return}
 });
 if(G&&G.run){gTick=setInterval(gUpdate,250)}
@@ -878,14 +971,18 @@ document.addEventListener('visibilitychange',()=>{if(G&&G.run)gUpdate()});
 
 /* home screen */
 const newThumb=(o,d)=>`<svg viewBox="-2 -4 54 40">${mini(S.floor)}<g display="none"><rect x="19" y="0" width="12" height="19" fill="#c98d50"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/></g>${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="${o}" stroke="#fff" stroke-width=".5" opacity="${o?1:0}"/>`).join('')}${SETS['5 out'].map(p=>`<circle cx="${p[0]}" cy="${p[1]-3.4}" r="2" fill="#fff" stroke="${d}" stroke-width=".8" opacity="${d?1:0}"/>`).join('')}</svg>`;
+function newThumbS(o,d){const keep=P;P={sport:'soccer',fmt:team().fmt||'11',side:'off'};try{const nm=Object.keys(FORMS[fmtK()])[0],dot=(p,i,f,st)=>i?`<circle cx="${p[0]}" cy="${p[1]}" r="2.5" fill="${f}" stroke="${st}" stroke-width=".8"/>`:'';
+  return `<svg viewBox="-3 -3 90 ${FW+6}">${fieldMini()}${o?formPos(nm,'o').map((p,i)=>dot(p,i,o,'#fff')).join(''):''}${d?formPos(nm,'d').map((p,i)=>dot(p,i,'#fff',d)).join(''):''}</svg>`}finally{P=keep}}
+const thumbNew=(o,d)=>teamSoc()?newThumbS(o,d):newThumb(o,d);
+const smpOk=x=>(x[4]==='soccer')===teamSoc();
 function thumbOf(d){const keep=P;try{P=clone(d);P.steps.forEach(ensure);return stepSVG(0)}catch(e){return ''}finally{P=keep}}
 let hc=null;
 const mine=()=>plays().map((x,i)=>[x,i]).filter(([x])=>x.team===S.tid);
-function showHome(){if(playing)stop();if(present)setPresent(false);closeSheets();hc=hc||P.court||'half';
-  const M=mine(),card=(attr,d,name,sub)=>`<button class="b card" ${attr}><span class="th">${thumbOf(d)}</span><span class="ct">${esc(name)}<small>${sub}</small></span></button>`,meta=d=>`${d.steps.length} step${d.steps.length>1?'s':''} · ${d.court==='full'?'full':'half'} court${d.side==='def'?' · defense':''}`;
-  let smp='',c='';SAMPLES.forEach((x,i)=>{if(x[0]!==c){c=x[0];smp+=(i?'</div>':'')+`<h2>Sample plays · ${c}</h2><div class="smp">`}smp+=`<button class="b" data-smp="${i}">${esc(x[1])}<small>${esc(x[2])}</small></button>`});
-  $('#home').innerHTML=`<div class="hm"><div class="hhead"><h1>Chalk <span>Talk</span></h1><select id="hteam" aria-label="Team">${S.teams.map(t=>`<option value="${t.id}"${t.id===S.tid?' selected':''}>${esc(t.name)}</option>`).join('')}<option value="+">+ New team…</option></select><div class="seg" role="group" aria-label="Court for new plays">${[['half','Half court'],['full','Full court']].map(o=>`<button class="b" data-hcourt="${o[0]}" aria-pressed="${hc===o[0]}">${o[1]}</button>`).join('')}</div></div>
-  <h2>Start</h2><div class="starts"><button class="b start cont" data-hcont="1">${ic('<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>')}Back to the board<small style="font-weight:500;opacity:.85">${esc((P.name||'').trim()||'Unnamed board')}</small></button><button class="b start" data-hnew="off">${newThumb(S.uc,S.tc)}New play: we're on offense</button><button class="b start" data-hnew="def">${newThumb(S.tc,S.uc)}New play: we're on defense</button><button class="b start" data-hnew="blank">${newThumb('','')}Blank court</button></div>
+function showHome(){if(playing)stop();if(present)setPresent(false);closeSheets();hc=hc||(teamSoc()?'full':P.court||'half');
+  const M=mine(),card=(attr,d,name,sub)=>`<button class="b card" ${attr}><span class="th">${thumbOf(d)}</span><span class="ct">${esc(name)}<small>${sub}</small></span></button>`,meta=d=>`${d.steps.length} step${d.steps.length>1?'s':''} · ${d.court==='full'?'full':'half'} ${d.sport==='soccer'?'field':'court'}${d.side==='def'?' · defense':''}`;
+  let smp='',c='';SAMPLES.forEach((x,i)=>{if(!smpOk(x))return;if(x[0]!==c){smp+=(c?'</div>':'');c=x[0];smp+=''+`<h2>Sample plays · ${c}</h2><div class="smp">`}smp+=`<button class="b" data-smp="${i}">${esc(x[1])}<small>${esc(x[2])}</small></button>`});
+  $('#home').innerHTML=`<div class="hm"><div class="hhead"><h1>Chalk <span>Talk</span></h1><select id="hteam" aria-label="Team">${S.teams.map(t=>`<option value="${t.id}"${t.id===S.tid?' selected':''}>${esc(t.name)}</option>`).join('')}<option value="+">+ New basketball team…</option><option value="+s">+ New soccer team…</option></select><div class="seg" role="group" aria-label="Court for new plays">${(teamSoc()?[['half','Half field'],['full','Full field']]:[['half','Half court'],['full','Full court']]).map(o=>`<button class="b" data-hcourt="${o[0]}" aria-pressed="${hc===o[0]}">${o[1]}</button>`).join('')}</div></div>
+  <h2>Start</h2><div class="starts"><button class="b start cont" data-hcont="1">${ic('<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>')}Back to the board<small style="font-weight:500;opacity:.85">${esc((P.name||'').trim()||'Unnamed board')}</small></button><button class="b start" data-hnew="off">${thumbNew(S.uc,S.tc)}New play: we're ${teamSoc()?'attacking':'on offense'}</button><button class="b start" data-hnew="def">${thumbNew(S.tc,S.uc)}New play: we're ${teamSoc()?'defending':'on defense'}</button><button class="b start" data-hnew="blank">${thumbNew('','')}Blank ${teamSoc()?'field':'court'}</button></div>
   ${gameHome()}
   <h2>${esc(team().name)} plays</h2>${M.length?`<div class="cards">${M.map(([x,i])=>card(`data-hopen="${i}"`,x.data,x.name,meta(x.data))).join('')}</div>`:'<p class="empty">Name a play in the top bar and it shows up here.</p>'}
   ${smp}</div></div>`;
@@ -893,8 +990,8 @@ function showHome(){if(playing)stop();if(present)setPresent(false);closeSheets()
 function hideHome(){$('#home').hidden=true;render()}
 $('#homeb').onclick=showHome;
 $('#home').addEventListener('change',e=>{if(e.target.id!=='hteam')return;const v=e.target.value;
-  if(v==='+'){const t={id:'t'+nid(),name:'Team '+(S.teams.length+1),roster:[],uc:S.uc};syncTeam();S.teams.push(t);useTeam(t.id);showHome();toast('New team added. Rename it and add players in Settings.');return}
-  useTeam(v);showHome();toast('Switched to '+team().name)});
+  if(v[0]==='+'){const t={id:'t'+nid(),name:'Team '+(S.teams.length+1),roster:[],uc:S.uc};if(v==='+s'){t.sport='soccer';t.fmt='11'}syncTeam();S.teams.push(t);useTeam(t.id);hc=v==='+s'?'full':'half';showHome();toast('New '+(v==='+s'?'soccer':'basketball')+' team added. Rename it, pick the field size and add players in Settings.');return}
+  useTeam(v);hc=teamSoc()?'full':'half';showHome();toast('Switched to '+team().name)});
 $('#home').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.hcourt){hc=b.dataset.hcourt;showHome();return}
   if(b.dataset.hcont){hideHome();return}
@@ -922,28 +1019,39 @@ document.querySelectorAll('[data-sheet]').forEach(b=>b.onclick=()=>{const s=$('#
 const head=t=>`<h2>${t}<button class="b" data-x aria-label="Close">${ic('<path d="M6 6l12 12M18 6L6 18"/>')}</button></h2>`;
 function mini(f,pa){const F=FLOORS[f]||fl();return `<rect x="-2" y="-4" width="54" height="40" rx="3" fill="${F[0]}"/><g fill="none" stroke="${F[2]}" stroke-width=".5"><rect x="19" y="0" width="12" height="19" fill="${pa||S.paint}"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/><circle cx="25" cy="19" r="6"/></g>`}
 function thumb(pts,c){return `<svg viewBox="-2 -4 54 40">${mini(S.floor)}<g display="none"><rect x="19" y="0" width="12" height="19" fill="#c98d50"/><path d="M5.25 0V5.25A19.75 19.75 0 0 0 44.75 5.25V0M0 0H50"/></g>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.3" fill="${c}" stroke="#fff" stroke-width=".5"/>`).join('')}</svg>`}
+function fieldMini(look){const F=FIELDS[look||S.field]||FIELDS.Grass,L=F[2],f=fmt(),k=84/f.L,m=FW/2,pd=f.pa[0]*k,pw=f.pa[1]*k/2;
+  return `<rect x="-3" y="-3" width="90" height="${FW+6}" rx="3" fill="${F[0]}"/><g fill="none" stroke="${L}" stroke-width=".6"><rect x="0" y="0" width="84" height="${FW}"/><path d="M42 0V${FW}M0 ${m-pw}H${pd}V${m+pw}H0M84 ${m-pw}H${84-pd}V${m+pw}H84"/><circle cx="42" cy="${m}" r="${f.cc*k}"/></g>`}
+function formThumb(name,side,c){const ours=side===(P.side==='def'?'d':'o'),pts=formPos(name,side,false);
+  return `<svg viewBox="-3 -3 90 ${FW+6}">${fieldMini()}${pts.map((p,i)=>i?`<circle cx="${p[0]}" cy="${p[1]}" r="2.4" fill="${side==='o'?c:'#fff'}" stroke="${side==='o'?'#fff':c}" stroke-width=".8"/>`:`<rect x="${p[0]-2.4}" y="${p[1]-2.4}" width="4.8" height="4.8" rx="1" fill="${side==='o'?c:'#fff'}" stroke="${side==='o'?'#fff':c}" stroke-width=".8"/>`).join('')}</svg>`}
 const fill={
-  sets(){$('#sh-sets').innerHTML=head('Starting sets')+`<p class="lbl">Places players on this step, half court end.</p><h3>Offense</h3><div class="grid2">${Object.keys(SETS).map(n=>`<button class="b set" data-o="${n}">${thumb(SETS[n],colOf('o1'))}${n}</button>`).join('')}</div><h3>Defense</h3><div class="grid2">${Object.keys(DEFS).map(n=>`<button class="b set" data-d="${n}">${thumb(DEFS[n]||SETS['1-3-1'].map(p=>{const q=guard(h2f(p[0],p[1]));return [q[1],84-q[0]]}),colOf('d1'))}${n}</button>`).join('')}</div><p class="lbl" style="margin-top:12px">Man to man attaches each defender to a player, so they follow when you move that player (a thin line shows who guards who). Drag a defender away to leave them in place. Drop a defender on a player to attach again.</p>`},
+  sets(){if(sp()){const us=P.side==='def'?'d':'o',them=us==='o'?'d':'o',F=Object.keys(FORMS[fmtK()]),grid=sd=>`<div class="grid2">${F.map(n=>`<button class="b set" data-fo="${n}" data-fs="${sd}">${formThumb(n,sd,colOf(sd+'2'))}${n}</button>`).join('')}</div>`;
+    $('#sh-sets').innerHTML=head('Formations')+`<p class="lbl">${fmt().name}. Places a team on this step${P.court==='half'?', pushed up for the half field':''}. Number 1 is the goalkeeper.</p><h3>${esc(team().name)}</h3>${grid(us)}<h3>Other team</h3>${grid(them)}<p class="lbl" style="margin-top:12px">Players don't follow anyone in soccer unless you drop a defender on an attacker. Then they shadow that player until you drag them away.</p>`;return}
+    $('#sh-sets').innerHTML=head('Starting sets')+`<p class="lbl">Places players on this step, half court end.</p><h3>Offense</h3><div class="grid2">${Object.keys(SETS).map(n=>`<button class="b set" data-o="${n}">${thumb(SETS[n],colOf('o1'))}${n}</button>`).join('')}</div><h3>Defense</h3><div class="grid2">${Object.keys(DEFS).map(n=>`<button class="b set" data-d="${n}">${thumb(DEFS[n]||SETS['1-3-1'].map(p=>{const q=guard(h2f(p[0],p[1]));return [q[1],84-q[0]]}),colOf('d1'))}${n}</button>`).join('')}</div><p class="lbl" style="margin-top:12px">Man to man attaches each defender to a player, so they follow when you move that player (a thin line shows who guards who). Drag a defender away to leave them in place. Drop a defender on a player to attach again.</p>`},
   new(){const tn=newThumb;
     $('#sh-new').innerHTML=head('New play')+`<div class="grid2"><button class="b set" data-new="blank">${tn('','')}Blank court</button><button class="b set" data-new="off">${tn(S.uc,S.tc)}We're on offense</button><button class="b set" data-new="def">${tn(S.tc,S.uc)}We're on defense</button></div><p class="lbl" style="margin-top:12px">Uses the ${P.court} court. The board keeps itself as you go, even if you close the app. It only goes in the Playbook if you tap Save there.</p>`},
   book(){const M=mine();packPlay(P).then(c=>{shareCode=c},()=>{shareCode=null});const tab=`<div class="seg tabs">${[['mine','My plays'],['smp','Sample plays']].map(t=>`<button class="b" data-btab="${t[0]}" aria-pressed="${bookTab===t[0]}">${t[1]}</button>`).join('')}</div>`;
-    if(bookTab==='smp'){let h='',c='';SAMPLES.forEach((x,i)=>{if(x[0]!==c){c=x[0];h+=(i?'</div>':'')+`<h3>${c}</h3><div class="smp">`}h+=`<button class="b" data-smp="${i}">${esc(x[1])}<small>${esc(x[2])}</small></button>`});
+    if(bookTab==='smp'){let h='',c='';SAMPLES.forEach((x,i)=>{if(!smpOk(x))return;if(x[0]!==c){h+=(c?'</div>':'');c=x[0];h+=''+`<h3>${c}</h3><div class="smp">`}h+=`<button class="b" data-smp="${i}">${esc(x[1])}<small>${esc(x[2])}</small></button>`});
       $('#sh-book').innerHTML=head('Playbook')+tab+`<p class="lbl">Each one opens as a play you can run, step through or change. Changing it saves your own copy to My plays.</p>`+h+'</div>';return}
-    $('#sh-book').innerHTML=head('Playbook')+tab+`<p class="lbl">Give a play a name in the top bar and it saves here by itself, with every change.</p><h3>Print or share this play</h3><div class="row"><button class="b" id="pprint">Print or PDF</button><button class="b" id="pimg">Share as picture</button><button class="b" id="plink">Send link</button></div><h3>${esc(team().name)} plays (on this device)</h3>${M.length?M.map(([x,i])=>`<div class="pl"><span>${esc(x.name)}${x.id===P.id?' (open now)':''}<small>${x.data.steps.length} steps · ${x.data.court} court</small></span><button class="b" data-open="${i}">Open</button>${S.teams.length>1?`<button class="b" data-cp="${i}">Copy to…</button>`:''}<button class="b" data-rm="${i}">Delete</button></div>`).join(''):'<p class="lbl">Nothing saved yet.</p>'}<h3>Move a play to another device</h3><div class="row"><button class="b" id="pcopy">Copy play code</button><button class="b" id="pload">Load pasted code</button></div><textarea id="pcode" placeholder="Paste a play code here" style="margin-top:8px"></textarea>`},
+    $('#sh-book').innerHTML=head('Playbook')+tab+`<p class="lbl">Give a play a name in the top bar and it saves here by itself, with every change.</p><h3>Print or share this play</h3><div class="row"><button class="b" id="pprint">Print or PDF</button><button class="b" id="pimg">Share as picture</button><button class="b" id="plink">Send link</button></div><h3>${esc(team().name)} plays (on this device)</h3>${M.length?M.map(([x,i])=>`<div class="pl"><span>${esc(x.name)}${x.id===P.id?' (open now)':''}<small>${x.data.steps.length} steps · ${x.data.court} ${x.data.sport==='soccer'?'field':'court'}</small></span><button class="b" data-open="${i}">Open</button>${S.teams.length>1?`<button class="b" data-cp="${i}">Copy to…</button>`:''}<button class="b" data-rm="${i}">Delete</button></div>`).join(''):'<p class="lbl">Nothing saved yet.</p>'}<h3>Move a play to another device</h3><div class="row"><button class="b" id="pcopy">Copy play code</button><button class="b" id="pload">Load pasted code</button></div><textarea id="pcode" placeholder="Paste a play code here" style="margin-top:8px"></textarea>`},
   opts(){const sw=(k)=>COLS.map(c=>`<button class="sw" data-c="${k}" data-v="${c}" style="background:${c}" aria-pressed="${S[k]===c}" aria-label="Color"></button>`).join('');const cnt=(k,lab)=>`<div class="row"><span style="width:84px">${lab}</span><button class="b" data-n="${k}" data-d="-1">−</button><b style="width:24px;text-align:center">${S[k]}</b><button class="b" data-n="${k}" data-d="1">+</button></div>`;
     const flo=Object.keys(FLOORS).map(f=>`<button class="b set" data-floor="${f}" aria-pressed="${S.floor===f}"><svg viewBox="-2 -4 54 40" style="width:76px;height:58px">${mini(f)}</svg>${f}</button>`).join(''),pa=PAINTS.map(c=>`<button class="sw" data-paint="${c}" aria-pressed="${S.paint===c}" style="background:${c==='none'?'repeating-linear-gradient(45deg,#fff 0 6px,#ddd 6px 12px)':c}" aria-label="${c==='none'?'No paint':'Paint color'}"></button>`).join('');
-    $('#sh-opts').innerHTML=head('Settings')+`<h3>Teams</h3><p class="lbl">Each team has its own roster, color and plays. The team shown in bold is the one you're using.</p><div class="tms">${S.teams.map((t,i)=>`<div class="rrow" style="margin-bottom:6px"><input type="text" id="tnm${i}" maxlength="30" value="${esc(t.name)}" aria-label="Team name" style="text-align:left;${t.id===S.tid?'font-weight:700':''}">${t.id===S.tid?'<span class="b" style="border:0;background:none">Using</span>':`<button class="b" data-tuse="${t.id}">Use</button>`}${S.teams.length>1?`<button class="b" data-tdel="${t.id}" aria-label="Remove team">×</button>`:''}</div>`).join('')}</div><button class="b" data-tadd="1">+ Add team</button><h3>Our color</h3><div class="row">${sw('uc')}</div><h3>${esc(team().name)} roster</h3><p class="lbl">Initials or numbers show on the markers. Tap a player on the court to swap someone in.</p><div class="ros">${S.roster.map((x,i)=>`<div class="rrow"><input type="text" id="ros${i}" maxlength="7" value="${esc(x.label)}" aria-label="Player ${i+1}"><button class="b" data-rdel="${i}" aria-label="Remove player">×</button></div>`).join('')}</div><button class="b" data-radd="1" style="margin-top:8px">+ Add player</button><h3>Other team color</h3><div class="row">${sw('tc')}</div><h3>Other team labels</h3><div class="seg">${[['L',P.side==='def'?'O':'D'],['X','X1–X5'],['N','1–5']].map(o=>`<button class="b" data-ds="${o[0]}" aria-pressed="${S.tS===o[0]}">${o[1]}</button>`).join('')}</div><h3>Court floor</h3><div class="grid2">${flo}</div><h3>Lane and center circle</h3><div class="row">${pa}</div><h3>Apple Pencil</h3><label class="chk"><input type="checkbox" id="pen" ${S.pen?'checked':''}>Pencil always draws, fingers move players</label><h3>Playback</h3><label class="chk"><input type="checkbox" id="trl" ${S.trail?'checked':''}>Show path trails while a play runs</label><p class="lbl" style="margin-top:14px">Chalk Talk version ${VER}</p>`}
+    $('#sh-opts').innerHTML=head('Settings')+`<h3>Teams</h3><p class="lbl">Each team has its own roster, color and plays. The team shown in bold is the one you're using.</p><div class="tms">${S.teams.map((t,i)=>`<div class="rrow" style="margin-bottom:6px"><input type="text" id="tnm${i}" maxlength="30" value="${esc(t.name)}" aria-label="Team name" style="text-align:left;${t.id===S.tid?'font-weight:700':''}">${t.id===S.tid?'<span class="b" style="border:0;background:none">Using</span>':`<button class="b" data-tuse="${t.id}">Use</button>`}${S.teams.length>1?`<button class="b" data-tdel="${t.id}" aria-label="Remove team">×</button>`:''}</div>`).join('')}</div><button class="b" data-tadd="1">+ Add team</button><h3>${esc(team().name)} plays</h3><div class="seg">${[['bb','Basketball'],['soccer','Soccer']].map(o=>`<button class="b" data-tsport="${o[0]}" aria-pressed="${(team().sport||'bb')===o[0]}">${o[1]}</button>`).join('')}</div>${teamSoc()?`<h3>Soccer field size</h3><div class="seg">${Object.entries(SFMT).map(([k,f])=>`<button class="b" data-tfmt="${k}" aria-pressed="${(team().fmt||'11')===k}">${f.name}</button>`).join('')}</div><p class="lbl">Sets the field markings and how many players each side has.</p>`:''}<h3>Our color</h3><div class="row">${sw('uc')}</div><h3>${esc(team().name)} roster</h3><p class="lbl">Initials or numbers show on the markers. Tap a player on the court to swap someone in.</p><div class="ros">${S.roster.map((x,i)=>`<div class="rrow"><input type="text" id="ros${i}" maxlength="7" value="${esc(x.label)}" aria-label="Player ${i+1}"><button class="b" data-rdel="${i}" aria-label="Remove player">×</button></div>`).join('')}</div><button class="b" data-radd="1" style="margin-top:8px">+ Add player</button><h3>Other team color</h3><div class="row">${sw('tc')}</div><h3>Other team labels</h3><div class="seg">${[['L',P.side==='def'?'O':'D'],['X','X1–X'+maxN()],['N','1–'+maxN()]].map(o=>`<button class="b" data-ds="${o[0]}" aria-pressed="${S.tS===o[0]}">${o[1]}</button>`).join('')}</div>${teamSoc()?`<h3>Field</h3><div class="grid2">${Object.keys(FIELDS).map(f=>`<button class="b set" data-field="${f}" aria-pressed="${S.field===f}"><svg viewBox="-3 -3 90 ${FW+6}" style="width:76px;height:52px">${fieldMini(f)}</svg>${f}</button>`).join('')}</div>`:`<h3>Court floor</h3><div class="grid2">${flo}</div><h3>Lane and center circle</h3><div class="row">${pa}</div>`}<h3>Apple Pencil</h3><label class="chk"><input type="checkbox" id="pen" ${S.pen?'checked':''}>Pencil always draws, fingers move players</label><h3>Playback</h3><label class="chk"><input type="checkbox" id="trl" ${S.trail?'checked':''}>Show path trails while a play runs</label><p class="lbl" style="margin-top:14px">Chalk Talk version ${VER}</p>`}
 };
 document.querySelector('.court').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||!e.target.closest('.sheet'))return;
   if(b.hasAttribute('data-x'))return closeSheets();
-  if(b.dataset.o){const n=b.dataset.o;edit(()=>{const st=step();setOff(n,st.pos);follow(st);st.ball='o1'});toast(n+' placed')}
+  if(b.dataset.fo){const n=b.dataset.fo,sd=b.dataset.fs;edit(()=>{const st=step();setForm(n,sd,st.pos,P.court==='half');if(sd==='d')st.att={};else follow(st);const k=sd==='o'?'oN':'dN';P[k]=Math.max(P[k]??0,fmt().n)});toast(n+' placed')}
+  else if(b.dataset.o){const n=b.dataset.o;edit(()=>{const st=step();setOff(n,st.pos);follow(st);st.ball='o1'});toast(n+' placed')}
   else if(b.dataset.d&&b.closest('#sh-sets')){const n=b.dataset.d;edit(()=>{const st=step();if(DEFS[n]){st.att={};DEFS[n].forEach((h,i)=>st.pos[DIDS[i]]=h2f(h[0],h[1]))}else{st.att=manAtt();follow(st)}});toast(n+' placed')}
   else if(b.dataset.c){S[b.dataset.c]=b.dataset.v;fill.opts();render()}
   else if(b.hasAttribute('data-radd')){S.roster.push({id:'r'+nid(),label:''});fill.opts();const ins=document.querySelectorAll('.ros input');ins[ins.length-1].focus()}
   else if(b.hasAttribute('data-rdel')){S.roster.splice(+b.dataset.rdel,1);fill.opts();render()}
   else if(b.hasAttribute('data-pick')){const rid=b.dataset.pick||null,c=pickCtx;edit(()=>{P.lineup=lineupNow();P.lineup[c.slot]=rid;if(c.mode==='add'){const k=P.side==='def'?'dN':'oN';P[k]=(P[k]??5)+1}});closeSheets()}
   else if(b.dataset.ds){S.tS=b.dataset.ds;fill.opts();render()}
+  else if(b.dataset.tsport){const t=team(),so=b.dataset.tsport==='soccer';if(teamSoc(t)===so)return;if(so)t.sport='soccer';else delete t.sport;save();
+    if(!(P.name||'').trim()||P.tmpl){startNew('off',so?'full':'half');hc=so?'full':'half'}fill.opts();$('#sh-opts').hidden=false;toast(so?'Soccer it is. New plays for '+t.name+' use a soccer field.':'New plays for '+t.name+' use a basketball court.')}
+  else if(b.dataset.tfmt){const t=team(),v=b.dataset.tfmt;t.fmt=v;save();if(sp()&&P.team===t.id){const n=SFMT[v].n;edit(()=>{P.fmt=v;P.oN=Math.min(nO(),n);P.dN=Math.min(nD(),n)})}fill.opts()}
+  else if(b.dataset.field){S.field=b.dataset.field;fill.opts();render()}
   else if(b.dataset.floor){S.floor=b.dataset.floor;lastCourt=null;fill.opts();render()}
   else if(b.dataset.paint){S.paint=b.dataset.paint;lastCourt=null;fill.opts();render()}
   else if(b.dataset.n){const k=b.dataset.n;S[k]=Math.max(0,Math.min(5,S[k]+ +b.dataset.d));fill.opts();render()}
