@@ -184,6 +184,7 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .mpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.mpick .b{flex-direction:column;height:auto;min-height:64px;padding:6px;gap:2px;font-size:13px}.mpick .masc svg{width:34px;height:34px}
 .mpick .b[aria-pressed=true] .masc{color:inherit!important}
 .pgr{display:grid;grid-template-columns:1fr auto auto;gap:6px}.pgr>.b:first-child{justify-content:space-between;gap:8px}.pgr .warn{background:#e03131;color:#fff;border-color:#e03131}
+.gfoot{display:flex;justify-content:center;margin-top:16px}.gfoot .b{gap:8px}
 .plist{display:grid;gap:0}
 .prow{display:grid;grid-template-columns:60px 1fr 1fr 1fr 48px;grid-template-areas:"num fi la ni del" "sh sh sh sh sh";gap:6px;padding:10px 0;border-top:1px solid var(--line)}
 .prow input{width:100%;padding:6px 8px}.pnum{grid-area:num;text-align:center}.pfi{grid-area:fi}.pla{grid-area:la}.pni{grid-area:ni}.pdel{grid-area:del}
@@ -408,7 +409,7 @@ const pSync=x=>{x.label=pInit(x);return x};
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.sel=Object.assign({},S.sel,{[t.sport==='soccer'?'soccer':'bb']:id});S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='19';
+const VER='20';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -925,6 +926,37 @@ async function takeLink(){const m=/#play=([zj][\w-]+)/.exec(location.hash);if(!m
   document.body.appendChild(ov);ov.querySelector('#lkx').onclick=()=>ov.remove();
   ov.querySelector('#lkadd').onclick=()=>{const tid=ov.querySelector('#lkteam').value;ov.remove();if(tid!==S.tid)useTeam(tid);const L=plays(),id=nid(),name=(d.name||'').trim()||'Shared play';d.id=id;d.team=tid;d.name=name;d.court=d.court==='full'?'full':'half';L.unshift({id,name,team:tid,data:clone(d)});store.set('bbw.plays',L);$('#home').hidden=true;edit(()=>{P=d;cur=0;lastCourt=null});toast('Added “'+name+'” to '+team().name)}}
 window.addEventListener('hashchange',takeLink);
+/* share a whole team: roster, color, mascot, field size, Game Day setup and (optionally) its plays */
+async function packObj(o){const j=new TextEncoder().encode(JSON.stringify(o));if(window.CompressionStream){const z=new Uint8Array(await new Response(new Blob([j]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());return 'z'+b64(z)}return 'j'+b64(j)}
+function teamPack(t,withPlays){syncTeam();const o={ct:1,name:t.name,sport:teamSoc(t)?'soccer':'bb',fmt:t.fmt,uc:t.uc,mascot:t.mascot,gd:t.gd,roster:clone(t.roster||[])};
+  if(withPlays)o.plays=plays().filter(x=>x.team===t.id).map(x=>{const d=clone(x.data);['id','tmpl','lineup','team'].forEach(k=>delete d[k]);return {name:x.name,data:d}});return packObj(o)}
+let teamCodes={},tpT=0;
+function prepTeamShare(t){teamCodes={};teamPack(t,true).then(c=>teamCodes.p=c);teamPack(t,false).then(c=>teamCodes.n=c)}
+function shareTeam(how){const t=team(),inc=$('#tedpl')?$('#tedpl').checked:true,c=inc?teamCodes.p:teamCodes.n;if(!c){toast('Getting it ready. Tap again.');prepTeamShare(t);return}
+  const url=LIVE+'#team='+c,code='CT-TEAM:'+c;
+  if(how==='link'&&navigator.share){navigator.share({title:'Chalk Talk team: '+t.name,text:t.name+' (opens in Chalk Talk)',url}).catch(()=>{});return}
+  const txt=how==='link'?url:code;(navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast(how==='link'?'Link copied. Paste it in a message.':'Team code copied. Paste it on the other device.'),()=>{const ta=$('#tedcode');if(ta){ta.hidden=false;ta.value=txt;ta.select()}toast('Copy it from the box.')})}
+function teamFromText(txt){const m=/(?:#team=|CT-TEAM:)([zj][\w-]+)/.exec(txt||'');return m?m[1]:null}
+async function openTeamCode(c){let d;try{d=await unpackPlay(c);if(!d||d.ct!==1||!Array.isArray(d.roster))throw 0}catch(e){toast('That team code didn’t work. Ask for it again.');return}
+  const so=d.sport==='soccer',same=S.teams.find(t=>teamSoc(t)===so&&t.name.trim().toLowerCase()===(d.name||'').trim().toLowerCase()),np=(d.plays||[]).length,standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  const ov=document.createElement('div');ov.className='rec';ov.style.position='fixed';ov.style.zIndex=46;
+  ov.innerHTML=`<div style="width:min(460px,100%)"><b>Team shared with you</b><span style="font-size:22px;font-weight:800;display:flex;gap:8px;align-items:center">${d.mascot?`<b class="masc" style="color:${solid(d.uc||'#e03131')}">${mascotSVG(d.mascot)}</b>`:''}${esc(d.name||'Team')}</span><span class="lbl">${so?'Soccer':'Basketball'} · ${d.roster.filter(pHas).length} players · ${np} play${np===1?'':'s'}</span>
+   <button class="b go" data-tin="new">Add as a new team</button>${same?`<button class="b" data-tin="upd">Update my “${esc(same.name)}”</button><span class="lbl">Update replaces its roster, color and mascot, and adds or replaces plays with the same names.</span>`:''}
+   ${standalone?'':`<span class="lbl">Using Chalk Talk from your Home Screen? Tap Copy code, open the app, then paste it with “Add a shared team” on the start page.</span><button class="b" data-tin="copy">Copy code</button>`}<button class="b" data-tin="x">Not now</button></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('click',e=>{const b=e.target.closest('[data-tin]');if(!b)return;const k=b.dataset.tin;
+    if(k==='x'){ov.remove();return}
+    if(k==='copy'){(navigator.clipboard?navigator.clipboard.writeText('CT-TEAM:'+c):Promise.reject()).then(()=>toast('Code copied'),()=>toast('Couldn’t copy'));return}
+    syncTeam();let t;if(k==='upd'&&same)t=same;else{t=mkTeam(so);t.name=(d.name||'Team').trim()||'Team'}
+    t.uc=d.uc||t.uc;if(d.mascot)t.mascot=d.mascot;else delete t.mascot;if(so&&d.fmt)t.fmt=d.fmt;if(d.gd)t.gd=d.gd;t.roster=d.roster.map(x=>pSync(pMig(x)));
+    const L=plays();(d.plays||[]).forEach(x=>{const dd=clone(x.data);const i=k==='upd'?L.findIndex(y=>y.team===t.id&&y.name===x.name):-1,id=i>=0?L[i].id:nid();dd.id=id;dd.team=t.id;dd.name=x.name;const rec={id,name:x.name,team:t.id,data:dd};if(i>=0)L[i]=rec;else L.unshift(rec)});store.set('bbw.plays',L);
+    if(S.tid===t.id){S.roster=t.roster;S.uc=t.uc}useTeam(t.id);store.set('bbw.set',S);ov.remove();$('#game').hidden=true;showGate();toast((k==='upd'?'Updated ':'Added ')+t.name+(np?' with '+np+' play'+(np===1?'':'s'):''))})}
+function takeTeamLink(){const c=teamFromText(location.hash);if(!c||!/^#team=/.test(location.hash))return;try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}openTeamCode(c)}
+window.addEventListener('hashchange',takeTeamLink);
+function pasteTeam(){const ov=document.createElement('div');ov.className='rec';ov.style.position='fixed';ov.style.zIndex=46;
+  ov.innerHTML=`<div style="width:min(460px,100%);justify-items:stretch;text-align:left"><b style="font-size:19px">Add a shared team</b><span class="lbl">On the other device: Edit team, then Copy code. Paste it (or the team link) here.</span><textarea id="tpaste" placeholder="Paste the team code or link" style="min-height:110px"></textarea><button class="b go" data-tp="go">Add team</button><button class="b" data-tp="x">Cancel</button></div>`;
+  document.body.appendChild(ov);ov.querySelector('#tpaste').focus();
+  ov.addEventListener('click',e=>{const b=e.target.closest('[data-tp]');if(!b)return;if(b.dataset.tp==='x'){ov.remove();return}const c=teamFromText(ov.querySelector('#tpaste').value);if(!c){toast('That isn’t a team code. Copy it again.');return}ov.remove();openTeamCode(c)})}
 
 /* live game board: score, fouls, subs, minutes */
 let gLand=false,gView='court',gMinT=0,G=store.get('bbw.game'),gHist=[],gPend=null,gAdj=false,gTick=0,gSaved=0;
@@ -1089,7 +1121,7 @@ function showGate(pick){if(playing)stop();if(present)setPresent(false);closeShee
   const gt=G?S.teams.find(t=>t.id===G.team):null;
   $('#home').innerHTML=`<div class="hm gate"><div class="hhead"><h1>Chalk <span>Talk</span></h1></div>
   ${G&&gt?`<div class="ghint glive"><span><b>Game in progress:</b> ${esc(G.tname)} ${G.us}–${G.them} ${esc(G.opp||'Opponent')} · ${perName(G.per)} ${mmss(G.clock)}</span><button class="b go" data-gres>Resume game</button></div>`:''}
-  <div class="sports">${card('bb','Basketball')}${card('soccer','Soccer')}</div></div>
+  <div class="sports">${card('bb','Basketball')}${card('soccer','Soccer')}</div><div class="gfoot"><button class="b" data-gpaste>${ic('<path d="M8 4h8v3H8z"/><path d="M16 5h2a1 1 0 011 1v14a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h2"/><path d="M12 10v7M9 14l3 3 3-3"/>')}Add a shared team</button></div></div>
   ${pick?`<div class="rec" style="position:fixed;z-index:40"><div style="justify-items:stretch;width:min(420px,100%)"><b style="font-size:19px">${pick.so?'Soccer':'Basketball'} ${pick.dst==='gd'?'Game Day':'whiteboard'}: which team?</b>${sameSport(pick.so).map(t=>`<button class="b gbig" data-gtm="${t.id}" data-gtd="${pick.dst}">${esc(t.name)}</button>`).join('')}<button class="b" data-gtnew="${pick.so?'soccer':'bb'}" data-gtd="${pick.dst}">+ New team</button><button class="b" data-gcx>Cancel</button></div></div>`:''}`;
   $('#home').hidden=false;$('#home').scrollTop=0}
 function selTeam(so){const T=sameSport(so),id=(S.sel||{})[so?'soccer':'bb'];return T.find(t=>t.id===id)||T[0]||null}
@@ -1105,14 +1137,17 @@ function teamEd(id,isNew){const t=S.teams.find(x=>x.id===id);if(!t)return;useTea
   <span class="lbl">Roster · ${S.roster.filter(pHas).length} players. Whiteboard markers always show initials. Pick what Game Day shows for each player.</span>
   <div class="plist">${S.roster.map((x,i)=>`<div class="prow"><input type="text" class="pnum" id="tedr${i}_num" maxlength="3" inputmode="numeric" placeholder="#" value="${esc(x.num||'')}" aria-label="Uniform number"><input type="text" class="pfi" id="tedr${i}_first" maxlength="30" placeholder="First name" value="${esc(x.first||'')}" autocapitalize="words"><input type="text" class="pla" id="tedr${i}_last" maxlength="30" placeholder="Last name" value="${esc(x.last||'')}" autocapitalize="words"><input type="text" class="pni" id="tedr${i}_nick" maxlength="20" placeholder="Nickname" value="${esc(x.nick||'')}"><div class="psh"><span class="lbl">Game Day shows</span><div class="seg">${[['first','First name'],['init','Initials'],['nick','Nickname']].map(o=>`<button class="b" data-tsh="${i}:${o[0]}" aria-pressed="${(x.show||'first')===o[0]}">${o[1]}</button>`).join('')}</div><span class="lbl pprev" id="tedp${i}">${esc(pName(x))} · marker ${esc(pInit(x)||'?')}</span></div><button class="b pdel" data-tedrd="${i}" aria-label="Remove player">×</button></div>`).join('')}</div>
   <button class="b" data-tedra>+ Add player</button>
-  ${sameSport(so).length>1?`<button class="b" data-teddel style="color:#e03131">Delete this team</button>`:''}</div>`;
+  <span class="lbl" style="margin-top:8px">Share this team with another device or coach</span><label class="chk"><input type="checkbox" id="tedpl" checked>Include its plays (${plays().filter(x=>x.team===t.id).length})</label>
+  <div class="row"><button class="b" data-tshare="link" style="flex:1">Send link</button><button class="b" data-tshare="code" style="flex:1">Copy code</button></div><textarea id="tedcode" hidden readonly></textarea>
+  ${sameSport(so).length>1?`<button class="b" data-teddel style="color:#e03131">Delete this team</button>`:''}</div>`;prepTeamShare(t);
   if(isNew){const n=ov.querySelector('#tedn');n.focus();n.select()}}
 function tedClose(){const ov=$('#ted');if(ov)ov.remove();tedId=null;save();if(!$('#home').hidden&&$('#home').querySelector('.gate'))showGate();else if(!$('#home').hidden)showHome();else if(!$('#game').hidden)gRender();else render()}
 document.addEventListener('input',e=>{if(!tedId||!e.target.closest('#ted'))return;const t=team(),id=e.target.id;
-  if(id==='tedn'){t.name=e.target.value||'Team';save()}else if(id.startsWith('tedr')){const m=/^tedr(\d+)_(\w+)$/.exec(id),x=m&&S.roster[+m[1]];if(x){x[m[2]]=e.target.value;pSync(x);const pv=$('#tedp'+m[1]);if(pv)pv.textContent=pName(x)+' · marker '+(pInit(x)||'?');save()}}});
+  if(id==='tedn'){t.name=e.target.value||'Team';save()}else if(id.startsWith('tedr')){const m=/^tedr(\d+)_(\w+)$/.exec(id),x=m&&S.roster[+m[1]];if(x){x[m[2]]=e.target.value;pSync(x);const pv=$('#tedp'+m[1]);if(pv)pv.textContent=pName(x)+' · marker '+(pInit(x)||'?');save()}}clearTimeout(tpT);tpT=setTimeout(()=>prepTeamShare(team()),300)});
 document.addEventListener('keydown',e=>{if(e.target.id==='tedn'&&e.key==='Enter')e.target.blur()});
 document.addEventListener('click',e=>{const b=e.target.closest('#ted button');if(!b)return;const d=b.dataset,t=team();
   if('tdone' in d){tedClose();return}
+  if(d.tshare){shareTeam(d.tshare);return}
   if(d.tcol){S.uc=d.tcol;syncTeam();teamEd(t.id);return}
   if(d.tmas!==undefined){if(d.tmas)t.mascot=d.tmas;else delete t.mascot;save();teamEd(t.id);return}
   if(d.tedf){t.fmt=d.tedf;save();teamEd(t.id);return}
@@ -1133,6 +1168,7 @@ $('#home').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(b.dataset.gsel){useTeam(b.dataset.gsel);showGate();return}
   if(b.dataset.gadd){syncTeam();const t=mkTeam(b.dataset.gadd==='soccer');useTeam(t.id);showGate();teamEd(t.id,true);return}
   if(b.dataset.gedit){teamEd(b.dataset.gedit);return}
+  if('gpaste' in b.dataset){pasteTeam();return}
   if(b.dataset.gtm){goTeam(b.dataset.gtm,b.dataset.gtd);return}
   if(b.dataset.gtnew){syncTeam();const t=mkTeam(b.dataset.gtnew==='soccer');goTeam(t.id,b.dataset.gtd);toast('New team added. Give it a name in Settings.');return}
   if('gcx' in b.dataset){showGate();return}
@@ -1238,7 +1274,7 @@ function start(data){
   if(data&&data.S)S=loadS(data.S);
   P.steps.forEach(ensure);render();
   if(!(data&&data.P))showGate();
-  takeLink();
+  takeLink();takeTeamLink();
 }
 window.claude?.hot?.snapshot?.(()=>({P,cur,S}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
