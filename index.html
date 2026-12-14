@@ -224,7 +224,7 @@ function sample(){
   const s3=clone(s2);s3.pos.o1=H(26.5,7.2);s3.pos.o5=H(11,4);s3.dur=2.5;
   const s4=clone(s3);s4.ball='o1';s4.dur=1;
   [s2,s3,s4].forEach(s=>manD(s.pos));
-  return {name:'Sample: give and go',court:'half',follow:true,steps:[s1,s2,s3,s4]};
+  return {name:'Give and go',court:'half',follow:true,steps:[s1,s2,s3,s4]};
 }
 const DEF={uc:'#e03131',tc:'#1c3d7a',oL:['1','2','3','4','5'],side:'off',tS:'L',oN:5,dN:5,pen:true,floor:'Maple',paint:'#c98d50',key:true,trail:true};
 const FLOORS={'Maple':['#ebcb98','#d4a56b','#2b2118',1],'Light wood':['#f6e6c8','#e6cc9e','#2b2118',1],'Whiteboard':['#ffffff','#e6e8eb','#16181d',0],'Slate':['#3b424b','#2b3037','#f4f4f4',0],'Blue':['#2a5aa8','#1d4282','#ffffff',0]};
@@ -727,8 +727,9 @@ document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLower
 /* boot */
 function start(data){
   const saved=data&&data.P?data:store.get('bbw.cur');
-  if(!store.get('bbw.plays'))store.set('bbw.plays',[{name:'Sample: give and go',data:sample()}]);
-  if(saved&&saved.P&&Array.isArray(saved.P.steps)&&saved.P.steps.length){P=saved.P;cur=Math.min(saved.cur||0,P.steps.length-1)}else{P=sample();cur=0}
+  if(!store.get('bbw.v7')){store.set('bbw.plays',(store.get('bbw.plays')||[]).filter(x=>x.name!=='Sample: give and go'));store.set('bbw.v7',1)}
+  if(saved&&saved.P&&Array.isArray(saved.P.steps)&&saved.P.steps.length){P=saved.P;cur=Math.min(saved.cur||0,P.steps.length-1)}else{P=sample();P.tmpl=1;cur=0}
+  if(P.name==='Sample: give and go'){P.name='Give and go';P.tmpl=1}
   if(data&&data.S)S=loadS(data.S);
   P.steps.forEach(ensure);render();
 }
