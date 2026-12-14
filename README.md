@@ -1,6 +1,6 @@
 # Chalk Talk
 
-A basketball play whiteboard for coaches, made for iPad and the unfolded iPhone Duo.
+A basketball and soccer play whiteboard for coaches, made for iPad and the unfolded iPhone Duo.
 Draw plays with an Apple Pencil or your finger, move player markers, and animate plays step by step.
 
 ## Install on iPad or iPhone
@@ -11,6 +11,7 @@ Draw plays with an Apple Pencil or your finger, move player markers, and animate
 
 ## Coaching features
 
+- **Soccer**: pick Basketball or Soccer for each team in Settings (or Home → team list → New soccer team). Soccer teams get a grass field, full or half, sized for 11 v 11, 9 v 9 or 7 v 7 with build-out lines on the small-sided fields, goalkeepers shown as square markers, formations (4-4-2, 4-3-3, 3-3-2, 2-3-1 and more), soccer sample plays and a game board with goals, halves and playing time.
 - **Teams**: several teams, each with its own roster, color and plays. Copy a play to another team from the Playbook.
 - **Game board**: score, team fouls and bonus, player fouls, subs, minutes played from the game clock, and a box score you can share.
 - **Send link**: share a play as a link that opens in Chalk Talk and adds it to a team.
