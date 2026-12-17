@@ -21,6 +21,10 @@ Draw plays with an Apple Pencil or your finger, move player markers, and animate
 - **Send link**: share a play as a link that opens in Chalk Talk and adds it to a team.
 - **Home screen**: opens first, with Back to the board, new play buttons, your plays as picture cards and the sample plays. The house button in the top bar returns to it.
 - **Sample plays** (Playbook → Sample plays): Horns, 1-4 high, 5-out motion, Flex, pick and roll, give and go, box and sideline inbounds, 2-3 and 1-3-1 zones, man help side, 1-2-1-1 press and press break. Change one and your own copy saves to My plays.
+- **Draw a move, and the player runs it**: draw a cut, dribble or screen starting on a player and that player follows the line in the next step (the step is added for you). Draw a pass from the ball to a teammate and the ball goes to them. Turn this off in Settings.
+- **Automatic play symbols**: moves you make by dragging get the standard marks drawn for you: cut arrow, dribble zigzag, screen bar and dashed pass (turn off in Settings). They also print on the play sheet.
+- **Record**: tap Record, then drag players in real time (several fingers at once work) and drag the ball to pass. Tap Stop and the new step plays back with your exact timing and routes.
+- **Slow motion and scrubbing**: ¼× and ½× speeds, and in Walk through a slider to move through the play frame by frame. Defenders now trail the player they guard.
 - **Walk through**: full-screen court with big Back and Next buttons. Tap the court or Next to animate one step at a time during a timeout.
 - **Path trails**: players leave a faint trail while a play runs (turn off in Settings).
 - **Play sheet**: Playbook → Print or PDF, or Share as picture, for practice handouts.
