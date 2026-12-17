@@ -96,6 +96,8 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .rec canvas{width:100%;height:auto;border-radius:8px;max-height:55vh;object-fit:contain}
 .pres{grid-area:pres;display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bar);border-top:1px solid var(--line)}
 .pres[hidden]{display:none}
+.pres{flex-wrap:wrap}.pscr{flex-basis:100%;order:5;display:flex;gap:10px;align-items:center}.pscr input{flex:1;min-width:0;height:44px;accent-color:var(--acc)}
+#recb.on{background:#e03131;border-color:#e03131;color:#fff}#recb svg circle{fill:#e03131;stroke:none}#recb.on svg circle{fill:#fff}
 .ptx{flex:1;font-size:20px;line-height:1.3;font-weight:600}
 .ptx b{color:var(--acc);margin-right:8px;white-space:nowrap}
 .pbig{min-height:64px;min-width:120px;font-size:18px}
@@ -256,7 +258,7 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .bar #next{order:-1;flex-basis:100%}
 .bar #vid,.bar #walk{flex-basis:100%}
 .bar .chips{flex:1 1 100%;flex-wrap:wrap;overflow:visible}
-.bar .seg{flex-basis:100%}.bar .seg .b{flex:1}
+.bar .seg{flex-basis:100%}.bar .seg .b{flex:1;min-width:0;padding:0 4px}
 .bar .lbl{flex-basis:100%}
 .bar select{flex-basis:100%}
 }
@@ -305,10 +307,11 @@ textarea{width:100%;min-height:70px;font-size:13px}
     <button class="b" id="prev" aria-label="Previous step"><svg viewBox="0 0 24 24"><path d="M18 5v14L8 12z"/><path d="M6 5v14"/></svg></button>
     <div class="chips" id="chips"></div>
     <button class="b" id="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Step</button>
+    <button class="b" id="recb"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg><span>Record</span></button>
     <button class="b" id="del" aria-label="Delete this step"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
     <label class="lbl" for="dur">Move</label>
     <select id="dur"><option value="1">1 s</option><option value="1.6">1.6 s</option><option value="2">2 s</option><option value="2.5">2.5 s</option><option value="4">4 s</option></select>
-    <div class="seg" role="group" aria-label="Speed" id="spd"><button class="b" data-s=".5">½×</button><button class="b" data-s="1">1×</button><button class="b" data-s="2">2×</button></div>
+    <div class="seg" role="group" aria-label="Speed" id="spd"><button class="b" data-s=".25">¼×</button><button class="b" data-s=".5">½×</button><button class="b" data-s="1">1×</button><button class="b" data-s="2">2×</button></div>
     <button class="b" id="next"><svg viewBox="0 0 24 24"><path d="M6 5v14l10-7z"/><path d="M18 5v14"/></svg>Next</button>
     <button class="b go" id="play"></button>
     <button class="b" id="vid"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Save video</button>
@@ -319,6 +322,7 @@ textarea{width:100%;min-height:70px;font-size:13px}
     <div class="ptx" aria-live="polite"><b id="pStep"></b><span id="pNote"></span></div>
     <button class="b pbig" id="pB"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Back</button>
     <button class="b go pbig" id="pN">Next<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <div class="pscr"><input type="range" id="pS" min="0" max="1" step=".002" value="0" aria-label="Slide through the play"><div class="seg" role="group" aria-label="Speed" id="pspd"><button class="b" data-s=".25">¼×</button><button class="b" data-s=".5">½×</button><button class="b" data-s="1">1×</button></div></div>
   </div>
 </div>
 <div id="print"></div>
@@ -390,7 +394,7 @@ function sample(){
   [s2,s3,s4].forEach(s=>manD(s.pos));
   return {name:'Give and go',court:'half',follow:true,steps:[s1,s2,s3,s4]};
 }
-const DEF={field:'Grass',uc:'#e03131',tc:'#1c3d7a',oL:['1','2','3','4','5'],side:'off',tS:'L',oN:5,dN:5,pen:true,floor:'Light maple',paint:'#d9b07c',key:true,trail:true};
+const DEF={field:'Grass',uc:'#e03131',tc:'#1c3d7a',oL:['1','2','3','4','5'],side:'off',tS:'L',oN:5,dN:5,pen:true,floor:'Light maple',paint:'#d9b07c',key:true,trail:true,auto:true,lm:true};
 const FLOORS={'Light maple':['#f2e2c4','#e2c9a0','#3a2c1e','#b98b55'],'Natural oak':['#e6cfa8','#d3b685','#3a2c1e','#a87a45'],'Gray wash':['#dedad3','#cac4ba','#26282b','#8f877b'],'Sand':['#f4ecdd','#e5d8bf','#3b2f20',0],'Paper':['#fbf9f4','#ebe5d8','#3b342c',0],'Whiteboard':['#ffffff','#e3e6ea','#16181d',0],'Cool gray':['#eceff2','#d8dde3','#1c2128',0],'Sky':['#e6f0fa','#cddff1','#16324f',0],'Sage':['#e4ecdf','#ccdac4','#1f2d1f',0]};
 const fl=()=>FLOORS[S.floor]||FLOORS['Light maple'];
 const PAINTS=['#d9b07c','#c98d50','#e9d3b0','#cfd5dc','#a9c4e0','#1c3d7a','#b7d3b0','#2f9e44','#f0c2c2','#e03131','#7048e8','#f2c200','#16181d','none'];
@@ -409,7 +413,7 @@ const pSync=x=>{x.label=pInit(x);return x};
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.sel=Object.assign({},S.sel,{[t.sport==='soccer'?'soccer':'bb']:id});S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='23';
+const VER='24';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -522,7 +526,7 @@ let trail=null;
 const trailSVG=()=>trail?Object.entries(trail).map(([id,q])=>q.length>1?`<polyline points="${q.map(f2).join(' ')}" fill="none" stroke="${colOf(id)}" stroke-width=".32" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>`:'').join(''):'';
 function drawGhost(){
   if(playing){$('#gh').innerHTML=S.trail?trailSVG():'';return}
-  $('#gh').innerHTML=ghostSVG(cur?P.steps[cur-1]:null,step(),true);
+  $('#gh').innerHTML=ghostSVG(cur?P.steps[cur-1]:null,step(),true)+(R?'':autoSVG(step(),P.steps[cur+1]));
 }
 
 /* state, history, persistence */
@@ -542,10 +546,11 @@ function ui(){
   if(document.activeElement!==$('#nm'))$('#nm').value=P.name||'';
   $('#cHalf').setAttribute('aria-pressed',P.court==='half');$('#sOff').setAttribute('aria-pressed',P.side!=='def');$('#sDef').setAttribute('aria-pressed',P.side==='def');$('#cFull').setAttribute('aria-pressed',P.court==='full');
   $('#chips').innerHTML=P.steps.map((s,i)=>`<button class="b chip" data-step="${i}" aria-pressed="${i===cur}" aria-label="Step ${i+1}">${i+1}</button>`).join('');
-  const d=$('#dur');d.value=String(step().dur);d.disabled=cur===0||playing;
+  const d=$('#dur'),dv=String(step().dur);d.querySelectorAll('[data-x]').forEach(o=>o.remove());if(![...d.options].some(o=>o.value===dv)){const o=new Option(dv+' s',dv);o.dataset.x=1;d.add(o)}d.value=dv;d.disabled=cur===0||playing||!!R;
+  const rb=$('#recb');rb.classList.toggle('on',!!R);rb.querySelector('span').textContent=R?'Stop recording':'Record';rb.disabled=playing;
   $('#play').innerHTML=playing?'<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none"/></svg>Stop':'<svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/></svg>Play';
   $('#del').disabled=P.steps.length<2;$('#u').disabled=!undo.length;$('#r').disabled=!redo.length;
-  document.querySelectorAll('#spd .b').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===speed));
+  document.querySelectorAll('#spd .b,#pspd .b').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===speed));
   document.querySelectorAll('#rail [data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
   document.querySelectorAll('#rail [data-style]').forEach(b=>b.setAttribute('aria-pressed',mode==='draw'&&b.dataset.style===style));
   document.querySelectorAll('#rail [data-ink]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ink===ink));
@@ -556,12 +561,12 @@ function ui(){
   presUI(cur);
 }
 /* walk-through: big Back / Next for timeouts */
-function presUI(k){if(!present)return;const n=P.steps.length,last=!playing&&k>=n-1;
+function presUI(k){if(!present)return;const n=P.steps.length,last=!playing&&!scrubT&&k>=n-1,sl=$('#pS');sl.max=Math.max(1,n-1);sl.disabled=n<2;if(!playing&&!scrubbing&&!scrubT)sl.value=k;
   $('#pStep').textContent=`Step ${k+1} of ${n}`;$('#pNote').textContent=P.steps[k].note||'';
   $('#pB').disabled=k===0&&!playing;
   $('#pN').innerHTML=playing?'Skip<svg viewBox="0 0 24 24"><path d="M5 5l7 7-7 7M12 5l7 7-7 7"/></svg>':last?'<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8H7"/><path d="M9 1L6 4l3 3"/></svg>Start over':'Next<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>'}
-function presNext(){if(playing){stop(true);return}if(cur<P.steps.length-1)play(cur,cur+1);else{cur=0;trail=null;render()}}
-function presBack(){if(playing)stop(true);if(cur>0){cur--;trail=null;render()}}
+function presNext(){if(playing){stop(true);return}if(cur<P.steps.length-1)play(cur,cur+1,scrubT);else{cur=0;trail=null;render()}}
+function presBack(){if(playing)stop(true);if(scrubT){scrubT=0;trail=null;render();return}if(cur>0){cur--;trail=null;render()}}
 function setPresent(on){if(playing)stop();present=on;closeSheets();document.querySelector('.app').classList.toggle('present',on);$('#pres').hidden=!on;if(on){cur=0;trail=null}render();if(on&&P.steps.length<2)toast('This play has one step. Add steps to walk through it.')}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
 
@@ -598,9 +603,9 @@ svg.addEventListener('pointerdown',e=>{
   if(playing){stop();return}
   if(e.pointerType==='touch'&&penDown)return;
   const p=pt(e),t=e.target.closest&&e.target.closest('[data-id]'),id=t&&t.dataset.id,pen=e.pointerType==='pen';
-  const drawing=(pen&&S.pen)||mode==='draw',before=snap(),st=step();
+  const drawing=!R&&((pen&&S.pen)||mode==='draw'),before=snap(),st=step();
   if(drawing){if(style==='erase'){act.set(e.pointerId,{k:'erase',before});eraseAt(p)}else act.set(e.pointerId,{k:'draw',pts:[p],before})}
-  else if(id){const o=id==='ball'?(ballPt(st.ball,st.pos)||p):st.pos[id];act.set(e.pointerId,{k:'drag',id,o:[p[0]-o[0],p[1]-o[1]],before})}
+  else if(id){if(R&&id==='ball')R.bh={a:rt(),f:clone(st.ball)};const o=id==='ball'?(ballPt(st.ball,st.pos)||p):st.pos[id];act.set(e.pointerId,{k:'drag',id,o:[p[0]-o[0],p[1]-o[1]],before})}
   else return;
   if(pen)penDown=true;
   try{svg.setPointerCapture(e.pointerId)}catch(x){}
@@ -612,16 +617,18 @@ svg.addEventListener('pointermove',e=>{
   if(a.k==='draw'){for(const v of evs){const p=pt(v);if(dist(p,a.pts[a.pts.length-1])>.3)a.pts.push(p)}}
   else if(a.k==='erase'){eraseAt(pt(e));return}
   else{a.moved=1;const p=pt(e),q=cl([p[0]-a.o[0],p[1]-a.o[1]]);
-    if(a.id==='ball')st.ball=q;else{st.pos[a.id]=q;if(a.id[0]==='o')DIDS.forEach(d=>{if(st.att[d]===a.id)st.pos[d]=guard(q)})}}
+    if(a.id==='ball')st.ball=q;else{st.pos[a.id]=q;if(a.id[0]==='o')DIDS.forEach(d=>{if(st.att[d]===a.id)st.pos[d]=guard(q)})}if(R)recSample()}
   if(!rq)rq=requestAnimationFrame(paint);
 });
 function up(e){
   const a=act.get(e.pointerId);if(!a)return;act.delete(e.pointerId);if(e.pointerType==='pen')penDown=false;
   const st=step();
-  if(a.k==='draw'&&e.type!=='pointercancel'){let L=0;for(let i=1;i<a.pts.length;i++)L+=dist(a.pts[i-1],a.pts[i]);if(L>1.2)st.draw.push({t:style,c:ink,pts:rdp(a.pts,.15).map(q=>[r2(q[0]),r2(q[1])])})}
+  if(a.k==='draw'&&e.type!=='pointercancel'){let L=0;for(let i=1;i<a.pts.length;i++)L+=dist(a.pts[i-1],a.pts[i]);if(L>1.2){const d={t:style,c:ink,pts:rdp(a.pts,.15).map(q=>[r2(q[0]),r2(q[1])])};const m=S.lm!==false?linkLine(d):'';st.draw.push(d);if(m)setTimeout(()=>toast(m),P.tmpl?2800:0)}}
   if(a.k==='drag'&&a.id==='ball'&&Array.isArray(st.ball)){let best=null,bd=3;OIDS.slice(0,nO()).concat(DIDS.slice(0,nD())).forEach(id=>{const d=dist(st.ball,st.pos[id]);if(d<bd){bd=d;best=id}});if(best)st.ball=best}
-  if(a.k==='drag'&&!a.moved&&a.id!=='ball'&&ours(a.id)&&e.type!=='pointercancel')setTimeout(()=>openPick(a.id,'swap'),0);
+  if(R&&a.k==='drag'&&a.id==='ball'&&R.bh){if(!same(st.ball,R.bh.f))R.ev.push({a:R.bh.a,b:rt(),f:R.bh.f,to:clone(st.ball)});R.bh=null}
+  if(!R&&a.k==='drag'&&!a.moved&&a.id!=='ball'&&ours(a.id)&&e.type!=='pointercancel')setTimeout(()=>openPick(a.id,'swap'),0);
   if(a.k==='drag'&&a.id[0]==='d'&&a.moved){const q=st.pos[a.id];let best=null,bd=2.8;OIDS.slice(0,nO()).forEach(o=>{const d=dist(q,st.pos[o]);if(d<bd){bd=d;best=o}});st.att[a.id]=best;if(best){st.pos[a.id]=guard(st.pos[best]);toast(label(a.id)+' now guards '+label(best))}}
+  if(R){if(a.k==='drag'&&a.id[0]==='d'&&a.moved)recSample();render();return}
   keep(a.before);render();
 }
 svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
@@ -633,33 +640,116 @@ $('#prev').onclick=()=>{if(playing)stop();if(cur>0){cur--;render()}};
 $('#add').onclick=()=>{if(playing)stop();edit(()=>{const s=clone(step());s.draw=[];s.dur=1.6;s.note='';P.steps.splice(cur+1,0,s);cur++});toast(`Step ${cur+1} added. Move players to where they go next.`)};
 $('#del').onclick=()=>{if(P.steps.length<2)return;edit(()=>{P.steps.splice(cur,1);cur=Math.max(0,cur-1)})};
 $('#dur').onchange=e=>edit(()=>{step().dur=+e.target.value});
-$('#spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b){speed=+b.dataset.s;ui()}};
+$('#spd').onclick=$('#pspd').onclick=e=>{const b=e.target.closest('[data-s]');if(b){speed=+b.dataset.s;ui();if(b.dataset.s==='.25')toast('Slow motion: ¼ speed')}};
+$('#recb').onclick=()=>{if(R)recStop();else recStart()};
+document.addEventListener('click',e=>{if(R&&e.target.closest&&!e.target.closest('#recb,#cv'))recStop()},true);
 $('#play').onclick=()=>{if(playing)stop();else play(0,P.steps.length-1)};
 $('#next').onclick=()=>{if(playing)return;if(cur<P.steps.length-1)play(cur,cur+1);else{cur=0;render()}};
 const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
 let present=false,playTo=0;
-function stop(fin){if(fin&&playing)cur=playTo;playing=false;render()}
-function play(from,to){
+let scrubT=0,scrubbing=false;
+function stop(fin){if(fin&&playing)cur=playTo;playing=false;scrubT=0;render()}
+function play(from,to,startT){
   if(P.steps.length<2){toast('Add a second step first: tap + Step, then move players.');return}
-  closeSheets();playing=true;playTo=to;cur=from;let k=from,t0=null;
+  if(R)recStop();
+  closeSheets();playing=true;playTo=to;cur=from;let k=from,t0=null,M=null,mK=-1,st0=startT||0;scrubT=0;
   if(!present||from===0||!trail)trail={};
   $('#ink').innerHTML='';$('#gh').innerHTML='';ui();
   const tick=ts=>{
-    if(!playing)return;if(t0===null)t0=ts;
-    const A=P.steps[k],B=P.steps[k+1],D=B.dur*1000/speed,el=ts-t0,t=Math.min(1,el/D),v=ease(t),pos={};
-    vis().forEach(id=>{const a=A.pos[id],b=B.pos[id]||a;if(a)pos[id]=[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v]});
-    let bp;
-    if(JSON.stringify(A.ball)===JSON.stringify(B.ball))bp=ballPt(B.ball,pos);
-    else{const pa=ballPt(A.ball,pos),pb=ballPt(B.ball,pos),u=ease(Math.max(0,Math.min(1,(t-.45)/.55)));bp=pa&&pb?[pa[0]+(pb[0]-pa[0])*u,pa[1]+(pb[1]-pa[1])*u]:(u<1?pa:pb)}
+    if(!playing)return;
+    const A=P.steps[k],B=P.steps[k+1],D=B.dur*1000/speed;if(t0===null){t0=ts-st0*D;st0=0}
+    const el=ts-t0,t=Math.min(1,el/D);
+    if(mK!==k){M=motion(A,B);mK=k}
+    const fr=frame(M,A,B,t),pos=fr.pos,bp=fr.bp;
     vis().forEach(id=>{const p=pos[id];if(!p)return;const q=trail[id]||(trail[id]=[p]);if(dist(q[q.length-1],p)>.25)q.push(p)});
     if(S.trail)$('#gh').innerHTML=trailSVG();
-    drawPlayers(pos,bp);$('#note').value=B.note||'';$('#stepLab').textContent=`Step ${k+2}:`;presUI(k+1);
+    drawPlayers(pos,bp);$('#note').value=B.note||'';$('#stepLab').textContent=`Step ${k+2}:`;presUI(k+1);if(present)$('#pS').value=k+t;
     document.querySelectorAll('#chips .b').forEach((c,i)=>c.setAttribute('aria-pressed',i===k+1));
     if(el>=D+350/speed){k++;t0=ts;if(k>=to){playing=false;cur=to;render();return}}
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
 }
+
+/* motion: players follow lines drawn from them or routes recorded live; defenders trail their man; passes can be timed */
+const MOVERS=['cut','dribble','screen','free'];
+function pathLen(q){const c=[0];for(let i=1;i<q.length;i++)c.push(c[i-1]+dist(q[i-1],q[i]));return c}
+function following(A,B,d){const o=B.att&&B.att[d];return o&&visible(o)&&A.att&&A.att[d]===o&&A.pos[o]&&B.pos[o]&&dist(A.pos[d],guard(A.pos[o]))<.5&&dist(B.pos[d],guard(B.pos[o]))<.5?o:null}
+const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+function motion(A,B){
+  const M={p:{},f:{},ev:[]},used=new Set();
+  vis().forEach(id=>{const a=A.pos[id],b=B.pos[id]||a;if(!a)return;
+    const r=B.rec&&B.rec[id];
+    if(r&&r.length>1&&dist([r[0][1],r[0][2]],a)<1.5&&dist([r[r.length-1][1],r[r.length-1][2]],b)<1.5){const q=r.map(x=>[x[1],x[2]]);q[0]=a;q[q.length-1]=b;M.p[id]={q,tm:r.map(x=>x[0]),src:'rec'};return}
+    if(id[0]==='d'){const o=following(A,B,id);if(o){M.f[id]=o;return}}
+    if(dist(a,b)<.6)return;
+    let best=-1,bd=1e9;
+    (A.draw||[]).forEach((d,i)=>{if(used.has(i)||!MOVERS.includes(d.t)||!d.pts||d.pts.length<2||(d.who&&d.who!==id))return;const s0=dist(d.pts[0],a),e0=dist(d.pts[d.pts.length-1],b);if(s0<2.8&&e0<2.8){const sc=s0+e0-(d.who===id?10:0);if(sc<bd){bd=sc;best=i}}});
+    if(best>=0){used.add(best);M.p[id]={q:[a].concat(A.draw[best].pts,[b]),src:'ink'};return}
+    M.p[id]={q:[a,b],src:'auto'}});
+  for(const id in M.p){const m=M.p[id];m.c=pathLen(m.q);m.L=m.c[m.c.length-1]}
+  const ev=B.bev;
+  if(ev&&ev.length&&same(ev[0].f,A.ball)&&same(ev[ev.length-1].to,B.ball))M.ev=ev.map(e=>({a:e.a,b:Math.max(e.b,e.a+.02),f:e.f,to:e.to,lin:1}));
+  else if(!same(A.ball,B.ball))M.ev=[{a:.45,b:1,f:A.ball,to:B.ball}];
+  return M}
+function along(m,t){const q=m.q,lerp=(i,u)=>[q[i-1][0]+(q[i][0]-q[i-1][0])*u,q[i-1][1]+(q[i][1]-q[i-1][1])*u];
+  if(m.tm){const T=m.tm;if(t<=T[0])return q[0];for(let i=1;i<T.length;i++)if(t<=T[i])return lerp(i,(t-T[i-1])/((T[i]-T[i-1])||1));return q[q.length-1]}
+  const s=ease(t)*m.L,c=m.c;for(let i=1;i<c.length;i++)if(s<=c[i])return lerp(i,(s-c[i-1])/((c[i]-c[i-1])||1));return q[q.length-1]}
+function frame(M,A,B,t){const pos={},v=ease(t);
+  vis().forEach(id=>{const a=A.pos[id];if(!a)return;const m=M.p[id],b=B.pos[id]||a;pos[id]=m?along(m,t):[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v]});
+  for(const d in M.f){const o=M.f[d],m=M.p[o],op=m?along(m,Math.max(0,(t-.08)/.92)):pos[o];if(op)pos[d]=guard(op)}
+  let h=A.ball;
+  for(const e of M.ev){if(t<e.a)break;if(t<e.b){const r=(t-e.a)/(e.b-e.a),u=e.lin?r:ease(r),pa=ballPt(e.f,pos),pb=ballPt(e.to,pos);return {pos,bp:pa&&pb?[pa[0]+(pb[0]-pa[0])*u,pa[1]+(pb[1]-pa[1])*u]:(u<1?pa:pb)}}h=e.to}
+  return {pos,bp:ballPt(h,pos)}}
+/* standard symbols drawn for you: cut arrow, dribble zigzag, screen bar, dashed pass */
+function autoSVG(A,B){if(S.auto===false||!A||!B)return '';ensure(B);const M=motion(A,B);let s='';
+  for(const id in M.p){const m=M.p[id];if(m.src==='ink'||m.L<3||(id[0]==='d'&&P.side!=='def'))continue;
+    const b=m.q[m.q.length-1];let t='cut';
+    if(A.ball===id&&B.ball===id)t='dribble';
+    else if(!sp()&&id[0]==='o'&&A.ball!==id&&OIDS.slice(0,nO()).some(o=>o!==id&&B.pos[o]&&dist(B.pos[o],b)<3.6))t='screen';
+    const pts=trimPath(m.tm?rdp(m.q,.2):m.q,1.9,t==='screen'?0:.2);if(pts.length<2||dist(pts[0],pts[pts.length-1])<.8)continue;
+    s+=inkSVG({t,c:id[0]==='d'?DI:KI,pts})}
+  const pl=(A.draw||[]).filter(d=>d.t==='pass');
+  M.ev.forEach(e=>{const pa0=frame(M,A,B,e.a).pos,pb0=frame(M,A,B,e.b).pos,pa=typeof e.f==='string'?pa0[e.f]:e.f,pb=typeof e.to==='string'?pb0[e.to]:e.to;
+    if(!pa||!pb||dist(pa,pb)<2.5||pl.some(d=>dist(d.pts[0],pa)<3.2))return;
+    s+=inkSVG({t:'pass',c:KI,pts:trimPath([pa,pb],1.9,typeof e.to==='string'?1.9:.3)})});
+  return s?`<g opacity=".72">${s}</g>`:''}
+/* draw from a player: the line becomes that player's route in the next step */
+function nextStep(){if(!P.steps[cur+1]){const n=clone(step());n.draw=[];n.dur=1.6;n.note='';delete n.rec;delete n.bev;P.steps.push(n)}return P.steps[cur+1]}
+function linkLine(d){const st=step(),p0=d.pts[0],e=d.pts[d.pts.length-1];
+  if(d.t==='cut'||d.t==='dribble'||d.t==='screen'){let id=null,bd=2.3;vis().forEach(x=>{const q=st.pos[x];if(q&&dist(q,p0)<bd){bd=dist(q,p0);id=x}});if(!id)return '';
+    const B=nextStep();ensure(B);B.pos[id]=cl(e);d.who=id;if(id[0]==='o')DIDS.forEach(x=>{if(B.att[x]===id)B.pos[x]=guard(B.pos[id])});if(B.rec){delete B.rec[id];DIDS.forEach(x=>{if(B.att[x]===id)delete B.rec[x]})}
+    return `${label(id)} runs this line in step ${cur+2}.`}
+  if(d.t==='pass'){const h=typeof st.ball==='string'?st.ball:null,bp=ballPt(st.ball,st.pos);if(!bp||(dist(bp,p0)>2.8&&!(h&&dist(st.pos[h],p0)<2.8)))return '';
+    const N=P.steps[cur+1]||st;let to=null,bd=3.2;vis().forEach(x=>{if(x===h||(h&&x[0]!==h[0]))return;[N.pos[x],st.pos[x]].forEach(q=>{if(q&&dist(q,e)<bd){bd=dist(q,e);to=x}})});if(!to)return '';
+    const B=nextStep();B.ball=to;delete B.bev;d.who='ball';return `The pass to ${label(to)} happens in step ${cur+2}.`}
+  return ''}
+/* record: drag players in real time; the timing is kept */
+let R=null;
+function recStart(){if(playing)stop();if(present)return;closeSheets();if(document.activeElement)document.activeElement.blur();
+  const before=snap(),A=step(),B=clone(A);B.draw=[];B.note='';B.dur=1.6;delete B.rec;delete B.bev;P.steps.splice(cur+1,0,B);cur++;
+  R={before,A,B,t0:null,tr:{},ev:[],bh:null};mode='move';render();
+  toast('Recording. Drag players (several fingers at once work). Drag the ball to pass. Tap Stop when done.')}
+function rt(){const n=performance.now();if(R.t0===null)R.t0=n;return (n-R.t0)/1000}
+function recSample(){const t=rt(),A=R.A,B=R.B;
+  vis().forEach(id=>{const p=B.pos[id],a=A.pos[id];if(!p||!a)return;let q=R.tr[id];const l=q?q[q.length-1]:[0,a[0],a[1]];if(dist([l[1],l[2]],p)<.12)return;
+    if(!q)q=R.tr[id]=[[Math.max(0,t-.03),a[0],a[1]]];else if(t-l[0]>.12)q.push([t-.03,l[1],l[2]]);
+    q.push([Math.max(t,q[q.length-1][0]+.005),p[0],p[1]])})}
+function recStop(){if(!R)return;const r=R,B=r.B;R=null;act.clear();
+  let T=0;for(const id in r.tr){const q=r.tr[id];T=Math.max(T,q[q.length-1][0])}r.ev.forEach(e=>T=Math.max(T,e.b));
+  if(r.t0===null||T<.15){P=JSON.parse(r.before);cur=Math.max(0,cur-1);render();toast('Nothing moved, so no step was added.');return}
+  const r3=x=>Math.round(x*1000)/1000;B.rec={};
+  for(const id in r.tr){const q=r.tr[id],k=[q[0]];for(let i=1;i<q.length-1;i++){const l=k[k.length-1];if(dist([l[1],l[2]],[q[i][1],q[i][2]])>.3||q[i][0]-l[0]>.25)k.push(q[i])}k.push(q[q.length-1]);
+    const b=B.pos[id];if(b)k[k.length-1]=[k[k.length-1][0],b[0],b[1]];B.rec[id]=k.map(x=>[r3(x[0]/T),r2(x[1]),r2(x[2])])}
+  if(r.ev.length)B.bev=r.ev.map(e=>({a:r3(e.a/T),b:r3(e.b/T),f:e.f,to:e.to}));
+  B.dur=Math.max(.5,Math.round(T*10)/10);keep(r.before);render();
+  toast(`Recorded step ${cur+1} (${B.dur} s). Tap Play to watch it.`)}
+/* walk-through slider */
+$('#pS').addEventListener('input',e=>{const n=P.steps.length;if(n<2)return;if(playing)playing=false;scrubbing=true;
+  const v=+e.target.value,k=Math.min(n-2,Math.floor(v)),t=Math.min(1,v-k),A=P.steps[k],B=P.steps[k+1];
+  if(cur!==k||!scrubT)trail=null;cur=k;scrubT=t>=.999?0:t;if(t>=.999)cur=k+1;
+  const fr=frame(motion(A,B),A,B,t);$('#ink').innerHTML='';$('#gh').innerHTML='';drawPlayers(fr.pos,fr.bp);presUI(t>0?k+1:k)});
+$('#pS').addEventListener('change',()=>{scrubbing=false;if(!scrubT)render();else presUI(cur+1)});
 
 /* sample plays: built from positions, auto-drawn arrows (cut, dribble, pass, screen) */
 const KI='#16181d',DI='#1971c2';
@@ -814,13 +904,12 @@ function startNew(kind,court){court=court||P.court;const so=teamSoc();
 }
 
 /* video export */
-function interp(A,B,t){const v=ease(t),pos={};vis().forEach(id=>{const a=A.pos[id],b=B.pos[id]||a;if(a)pos[id]=[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v]});
-  let bp;if(JSON.stringify(A.ball)===JSON.stringify(B.ball))bp=ballPt(B.ball,pos);else{const pa=ballPt(A.ball,pos),pb=ballPt(B.ball,pos),u=ease(Math.max(0,Math.min(1,(t-.45)/.55)));bp=pa&&pb?[pa[0]+(pb[0]-pa[0])*u,pa[1]+(pb[1]-pa[1])*u]:(u<1?pa:pb)}
-  return {pos,bp}}
+let MC=new WeakMap();
+function interp(A,B,t){let c=MC.get(B);if(!c||c.A!==A){c={A,M:motion(A,B)};MC.set(B,c)}return frame(c.M,A,B,t)}
 function loadImg(svgText){return new Promise((ok,no)=>{const u=URL.createObjectURL(new Blob([svgText],{type:'image/svg+xml'})),i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u})}
 let recCancel=false;
 async function exportVideo(){
-  if(playing)stop();
+  if(playing)stop();MC=new WeakMap();
   if(P.steps.length<2){toast('Add a second step first, then save a video.');return}
   const mime=window.MediaRecorder&&['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
   if(!mime||!HTMLCanvasElement.prototype.captureStream){toast('This browser can’t record video.');return}
@@ -877,7 +966,7 @@ $('#walk').onclick=()=>setPresent(true);$('#pX').onclick=()=>setPresent(false);$
 
 /* play sheet: print / PDF, or a picture to share */
 function stepSVG(k,w){const half=P.court==='half',st=P.steps[k];ensure(st);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB(half).join(' ')}"${w?` width="${w}" height="${Math.round(w*VB(half)[3]/VB(half)[2])}"`:''}><g${half?' transform="matrix(0,-1,1,0,0,84)"':''}>${courtSVG('Whiteboard','pk'+k,'#e9ecef')}${ghostSVG(k?P.steps[k-1]:null,st,false)}${st.draw.map(inkSVG).join('')}${playersSVG(st.pos,ballPt(st.ball,st.pos))}</g></svg>`}
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB(half).join(' ')}"${w?` width="${w}" height="${Math.round(w*VB(half)[3]/VB(half)[2])}"`:''}><g${half?' transform="matrix(0,-1,1,0,0,84)"':''}>${courtSVG('Whiteboard','pk'+k,'#e9ecef')}${ghostSVG(k?P.steps[k-1]:null,st,false)}${autoSVG(st,P.steps[k+1])}${st.draw.map(inkSVG).join('')}${playersSVG(st.pos,ballPt(st.ball,st.pos))}</g></svg>`}
 const sheetMeta=()=>`${P.court==='half'?'Half':'Full'} ${sp()?'field · '+fmt().name:'court'} · ${sp()?(P.side==='def'?'We’re defending':'We’re attacking'):(P.side==='def'?'We’re on defense':'We’re on offense')} · ${P.steps.length} step${P.steps.length>1?'s':''}`;
 function printPlay(){closeSheets();if(playing)stop();
   $('#print').innerHTML=`<h1>${esc(P.name||'Untitled play')}</h1><p class="sub">${sheetMeta()}</p><div class="pgrid">${P.steps.map((st,k)=>`<div class="pcell">${stepSVG(k)}<p><b>Step ${k+1}:</b> ${esc(st.note||'')}</p></div>`).join('')}</div>`;
@@ -1234,7 +1323,7 @@ const fill={
     $('#sh-book').innerHTML=head('Playbook')+tab+`<p class="lbl">Give a play a name in the top bar and it saves here by itself, with every change.</p><h3>Print or share this play</h3><div class="row"><button class="b" id="pprint">Print or PDF</button><button class="b" id="pimg">Share as picture</button><button class="b" id="plink">Send link</button></div><h3>${esc(team().name)} plays (on this device)</h3>${M.length?M.map(([x,i])=>`<div class="pl"><span>${esc(x.name)}${x.id===P.id?' (open now)':''}<small>${x.data.steps.length} steps · ${x.data.court} ${x.data.sport==='soccer'?'field':'court'}</small></span><button class="b" data-open="${i}">Open</button>${sameSport().length>1?`<button class="b" data-cp="${i}">Copy to…</button>`:''}<button class="b" data-rm="${i}">Delete</button></div>`).join(''):'<p class="lbl">Nothing saved yet.</p>'}<h3>Move a play to another device</h3><div class="row"><button class="b" id="pcopy">Copy play code</button><button class="b" id="pload">Load pasted code</button></div><textarea id="pcode" placeholder="Paste a play code or link here" style="margin-top:8px" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>`},
   opts(){const sw=(k)=>COLS.map(c=>`<button class="sw" data-c="${k}" data-v="${c}" style="background:${cssBg(c)}" aria-pressed="${S[k]===c}" aria-label="Color"></button>`).join('');const cnt=(k,lab)=>`<div class="row"><span style="width:84px">${lab}</span><button class="b" data-n="${k}" data-d="-1">−</button><b style="width:24px;text-align:center">${S[k]}</b><button class="b" data-n="${k}" data-d="1">+</button></div>`;
     const flo=Object.keys(FLOORS).map(f=>`<button class="b set" data-floor="${f}" aria-pressed="${S.floor===f}"><svg viewBox="-2 -4 54 40" style="width:76px;height:58px">${mini(f)}</svg>${f}</button>`).join(''),pa=PAINTS.map(c=>`<button class="sw" data-paint="${c}" aria-pressed="${S.paint===c}" style="background:${c==='none'?'repeating-linear-gradient(45deg,#fff 0 6px,#ddd 6px 12px)':c}" aria-label="${c==='none'?'No paint':'Paint color'}"></button>`).join('');
-    $('#sh-opts').innerHTML=head('Settings')+`<h3>Team</h3><div class="row"><b style="flex:1">${esc(team().name)}</b><button class="b" data-tedit="1">Edit team and roster</button></div><p class="lbl">Add or switch teams on the start page.</p>${teamSoc()?`<label class="chk"><input type="checkbox" id="bol" ${S.bol!==false?'checked':''}>Show build-out lines on 7 v 7 and 9 v 9 fields</label>`:''}<h3>Other team color</h3><div class="row">${sw('tc')}</div><h3>Other team labels</h3><div class="seg">${[['L',P.side==='def'?'O':'D'],['X','X1–X'+maxN()],['N','1–'+maxN()]].map(o=>`<button class="b" data-ds="${o[0]}" aria-pressed="${S.tS===o[0]}">${o[1]}</button>`).join('')}</div>${teamSoc()?`<h3>Field</h3><div class="grid2">${Object.keys(FIELDS).map(f=>`<button class="b set" data-field="${f}" aria-pressed="${S.field===f}"><svg viewBox="-3 -3 90 ${FW+6}" style="width:76px;height:52px">${fieldMini(f)}</svg>${f}</button>`).join('')}</div>`:`<h3>Court floor</h3><div class="grid2">${flo}</div><h3>Lane and center circle</h3><div class="row">${pa}</div>`}<h3>Apple Pencil</h3><label class="chk"><input type="checkbox" id="pen" ${S.pen?'checked':''}>Pencil always draws, fingers move players</label><h3>Playback</h3><label class="chk"><input type="checkbox" id="trl" ${S.trail?'checked':''}>Show path trails while a play runs</label><p class="lbl" style="margin-top:14px">Chalk Talk version ${VER}</p>`}
+    $('#sh-opts').innerHTML=head('Settings')+`<h3>Team</h3><div class="row"><b style="flex:1">${esc(team().name)}</b><button class="b" data-tedit="1">Edit team and roster</button></div><p class="lbl">Add or switch teams on the start page.</p>${teamSoc()?`<label class="chk"><input type="checkbox" id="bol" ${S.bol!==false?'checked':''}>Show build-out lines on 7 v 7 and 9 v 9 fields</label>`:''}<h3>Other team color</h3><div class="row">${sw('tc')}</div><h3>Other team labels</h3><div class="seg">${[['L',P.side==='def'?'O':'D'],['X','X1–X'+maxN()],['N','1–'+maxN()]].map(o=>`<button class="b" data-ds="${o[0]}" aria-pressed="${S.tS===o[0]}">${o[1]}</button>`).join('')}</div>${teamSoc()?`<h3>Field</h3><div class="grid2">${Object.keys(FIELDS).map(f=>`<button class="b set" data-field="${f}" aria-pressed="${S.field===f}"><svg viewBox="-3 -3 90 ${FW+6}" style="width:76px;height:52px">${fieldMini(f)}</svg>${f}</button>`).join('')}</div>`:`<h3>Court floor</h3><div class="grid2">${flo}</div><h3>Lane and center circle</h3><div class="row">${pa}</div>`}<h3>Apple Pencil</h3><label class="chk"><input type="checkbox" id="pen" ${S.pen?'checked':''}>Pencil always draws, fingers move players</label><h3>Playback</h3><label class="chk"><input type="checkbox" id="trl" ${S.trail?'checked':''}>Show path trails while a play runs</label><label class="chk"><input type="checkbox" id="auto" ${S.auto!==false?'checked':''}>Draw arrows for moves and passes automatically (cut, dribble, screen, pass)</label><label class="chk"><input type="checkbox" id="lm" ${S.lm!==false?'checked':''}>A cut, dribble, screen or pass drawn from a player becomes their move in the next step</label><p class="lbl" style="margin-top:14px">Chalk Talk version ${VER}</p>`}
 };
 document.querySelector('.court').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||!e.target.closest('.sheet'))return;
@@ -1278,6 +1367,8 @@ document.querySelector('.court').addEventListener('input',e=>{const t=e.target;
   else if(t.id&&t.id.startsWith('ros')){S.roster[+t.id.slice(3)].label=t.value;render()}
   else if(t.id==='pen'){S.pen=t.checked;save()}
   else if(t.id==='trl'){S.trail=t.checked;save()}
+  else if(t.id==='auto'){S.auto=t.checked;render()}
+  else if(t.id==='lm'){S.lm=t.checked;save()}
   else if(t.id==='bol'){S.bol=t.checked;lastCourt=null;render()}
   else if(t.id==='note'){step().note=t.value;delete P.tmpl;save()}
 });
