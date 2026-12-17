@@ -184,7 +184,7 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .mpick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.mpick .b{flex-direction:column;height:auto;min-height:64px;padding:6px;gap:2px;font-size:13px}.mpick .masc svg{width:34px;height:34px}
 .mpick .b[aria-pressed=true] .masc{color:inherit!important}
 .pgr{display:grid;grid-template-columns:1fr auto auto;gap:6px}.pgr>.b:first-child{justify-content:space-between;gap:8px}.pgr .warn{background:#e03131;color:#fff;border-color:#e03131}
-.gfoot{display:flex;justify-content:center;margin-top:16px}.gfoot .b{gap:8px}
+.gfoot{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}.gfoot .b{gap:8px}
 .plist{display:grid;gap:0}
 .prow{display:grid;grid-template-columns:60px 1fr 1fr 1fr 48px;grid-template-areas:"num fi la ni del" "sh sh sh sh sh";gap:6px;padding:10px 0;border-top:1px solid var(--line)}
 .prow input{width:100%;padding:6px 8px}.pnum{grid-area:num;text-align:center}.pfi{grid-area:fi}.pla{grid-area:la}.pni{grid-area:ni}.pdel{grid-area:del}
@@ -409,7 +409,7 @@ const pSync=x=>{x.label=pInit(x);return x};
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.sel=Object.assign({},S.sel,{[t.sport==='soccer'?'soccer':'bb']:id});S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='23';
+const VER='24';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -1135,7 +1135,7 @@ function showGate(pick){if(playing)stop();if(present)setPresent(false);closeShee
   const gt=G?S.teams.find(t=>t.id===G.team):null;
   $('#home').innerHTML=`<div class="hm gate"><div class="hhead"><h1>Chalk <span>Talk</span></h1></div>
   ${G&&gt?`<div class="ghint glive"><span><b>Game in progress:</b> ${esc(G.tname)} ${G.us}–${G.them} ${esc(G.opp||'Opponent')} · ${perName(G.per)} ${mmss(G.clock)}</span><button class="b go" data-gres>Resume game</button></div>`:''}
-  <div class="sports">${card('bb','Basketball')}${card('soccer','Soccer')}</div><div class="gfoot"><button class="b" data-gpaste>${ic('<path d="M8 4h8v3H8z"/><path d="M16 5h2a1 1 0 011 1v14a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h2"/><path d="M12 10v7M9 14l3 3 3-3"/>')}Add a shared team</button></div></div>
+  <div class="sports">${card('bb','Basketball')}${card('soccer','Soccer')}</div><div class="gfoot"><button class="b" data-gpaste>${ic('<path d="M8 4h8v3H8z"/><path d="M16 5h2a1 1 0 011 1v14a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h2"/><path d="M12 10v7M9 14l3 3 3-3"/>')}Add a shared team</button><button class="b" data-gsync>${ic('<path d="M7 18a4.5 4.5 0 01-.6-9A6 6 0 0118 9.5a4.2 4.2 0 01-.5 8.5z"/><path d="M10 13.5l2-2 2 2M12 11.5V16"/>')}<span class="gsyncL">Sync</span></button></div></div>
   ${pick?`<div class="rec" style="position:fixed;z-index:40"><div style="justify-items:stretch;width:min(420px,100%)"><b style="font-size:19px">${pick.so?'Soccer':'Basketball'} ${pick.dst==='gd'?'Game Day':'whiteboard'}: which team?</b>${sameSport(pick.so).map(t=>`<button class="b gbig" data-gtm="${t.id}" data-gtd="${pick.dst}">${esc(t.name)}</button>`).join('')}<button class="b" data-gtnew="${pick.so?'soccer':'bb'}" data-gtd="${pick.dst}">+ New team</button><button class="b" data-gcx>Cancel</button></div></div>`:''}`;
   $('#home').hidden=false;$('#home').scrollTop=0}
 function selTeam(so){const T=sameSport(so),id=(S.sel||{})[so?'soccer':'bb'];return T.find(t=>t.id===id)||T[0]||null}
@@ -1288,6 +1288,9 @@ $('#nm').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur()});
 document.addEventListener('keydown',e=>{if(present){if(e.key==='Escape')setPresent(false);else if(e.key==='ArrowRight'||e.key===' '){e.preventDefault();presNext()}else if(e.key==='ArrowLeft')presBack();return}});
 document.addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&e.target.tagName!=='INPUT'){e.preventDefault();$(e.shiftKey?'#r':'#u').click()}});
 
+/* bridge for sync.js (optional cloud sync, kept in its own file) */
+window.CT={store,toast,esc,ic,nid,clone,syncTeam,plays,team,teamSoc,useTeam,pMig,pSync,showGate,showHome,gRender,render,ui,fill,
+  get S(){return S},get P(){return P},set P(v){P=v},get cur(){return cur},set cur(v){cur=v},get playing(){return playing}};
 /* boot */
 function start(data){
   const saved=data&&data.P?data:store.get('bbw.cur');
@@ -1304,5 +1307,6 @@ window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.ho
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
+<script src="sync.js"></script>
 </body>
 </html>

@@ -27,8 +27,36 @@ Draw plays with an Apple Pencil or your finger, move player markers, and animate
 
 Plays are saved on each device. Use **Playbook → Copy play code** to move a play to another device.
 
+## Sync between devices (optional)
+
+Chalk Talk saves everything on the device it runs on, and nothing leaves it unless you turn on sync. Sync keeps teams, rosters, plays and past games the same on every device that joins (for example, your iPad and your co-coach's phone). Settings, the board you're on and a game in progress stay on each device. Coaches you share the app with won't see your data unless you give them your sync code.
+
+Sync uses a free Google Firebase database that you own. Set it up once:
+
+1. Go to [console.firebase.google.com](https://console.firebase.google.com), sign in with a Google account and tap **Create a project**. Any name works (for example `chalk-talk`). Google Analytics can be turned off.
+2. In the project, open **Build → Firestore Database** and tap **Create database**. Pick a location near you and **Start in production mode**.
+3. Open the **Rules** tab, replace everything with the rules below and tap **Publish**.
+4. Open **Project settings** (the gear) and copy the **Project ID**.
+5. In Chalk Talk, on the start page tap **Sync devices → Start a new sync**, paste the Project ID and tap **Start syncing**.
+6. Tap **Copy sync code** (or **Send sync code**) and get it to the other device. There, tap **Sync devices → Join with a sync code** and paste it. On a Home Screen app, paste it inside the app, since it keeps its own storage.
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Chalk Talk sync: each sync code holds a long random space id, which is what lets a device in.
+    match /spaces/{space}/items/{item} {
+      allow read, write: if space.size() >= 20;
+    }
+  }
+}
+```
+
+Anyone with your sync code can see and change your synced teams, so only share it with people you coach with. Turning sync off on a device keeps everything on that device. If two people change the same play at once, the later change wins.
+
 ## Files
 
 - `index.html`: the whole app (no build step)
+- `sync.js`: optional cloud sync (Firebase Cloud Firestore over REST, no SDK). The app works the same without it.
 - `sw.js`: offline cache. Change `CACHE` to a new version name when you update files.
 - `manifest.webmanifest`, `icons/`: home screen name and icon
