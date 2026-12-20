@@ -198,7 +198,9 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .psh{grid-area:sh;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.ted .psh .seg{width:auto}.psh .seg .b{min-height:38px;font-size:13px;padding:0 10px}.pprev{margin-left:auto}
 @media (max-width:600px){.prow{grid-template-columns:56px 1fr 1fr 44px;grid-template-areas:"num fi la del" "ni ni ni ni" "sh sh sh sh"}}
 .glist{display:flex;flex-wrap:wrap;gap:6px}.glist span{background:var(--btn);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:15px}.glist i{color:var(--mute);font-style:normal}
-.ted{justify-items:stretch!important;text-align:left!important;width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto}
+#ted{padding:calc(env(safe-area-inset-top,0px) + 16px) calc(env(safe-area-inset-right,0px) + 16px) calc(env(safe-area-inset-bottom,0px) + 16px) calc(env(safe-area-inset-left,0px) + 16px)}
+.ted{justify-items:stretch!important;text-align:left!important;width:min(760px,100%);max-height:calc(100vh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;padding-bottom:0!important}
+.tedbar{position:sticky;bottom:0;margin:0 -16px;padding:10px 16px 14px;background:var(--bar);border-top:1px solid var(--line)}.tedbar .b{width:100%;min-height:52px;font-size:17px}
 .ted label.lbl{display:grid;gap:4px}.ted .seg .b{flex:1}.ted .seg{width:100%}
 .sports{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:16px}
 .sport{background:var(--bar);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}.spf{flex:1;min-height:0;margin:-5px 0}
@@ -418,7 +420,7 @@ const pSync=x=>{x.label=pInit(x);return x};
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.sel=Object.assign({},S.sel,{[t.sport==='soccer'?'soccer':'bb']:id});S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='26';
+const VER='27';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -1250,7 +1252,7 @@ function showGate(pick){if(playing)stop();if(present)setPresent(false);closeShee
 function selTeam(so){const T=sameSport(so),id=(S.sel||{})[so?'soccer':'bb'];return T.find(t=>t.id===id)||T[0]||null}
 /* team editor: name, color, roster, soccer field size; opened from the start page or Settings */
 let tedId=null;
-function teamEd(id,isNew){const t=S.teams.find(x=>x.id===id);if(!t)return;useTeam(id);tedId=id;let ov=$('#ted');if(!ov){ov=document.createElement('div');ov.id='ted';ov.className='rec';ov.style.position='fixed';ov.style.zIndex=45;document.body.appendChild(ov)}
+function teamEd(id,isNew){const t=S.teams.find(x=>x.id===id);if(!t)return;useTeam(id);tedId=id;let ov=$('#ted');const keepY=ov&&ov.querySelector('.ted')?ov.querySelector('.ted').scrollTop:0;if(!ov){ov=document.createElement('div');ov.id='ted';ov.className='rec';ov.style.position='fixed';ov.style.zIndex=45;document.body.appendChild(ov)}
   const so=teamSoc(t);
   ov.innerHTML=`<form class="ted" id="tedf" autocomplete="off" onsubmit="return false"><h2 style="margin:0;font-size:20px;display:flex;justify-content:space-between;align-items:center;width:100%">${isNew?'New':'Edit'} ${so?'soccer':'basketball'} team<button class="b go" data-tdone>Done</button></h2>
   <label class="lbl">Team name<input type="text" id="tedn" maxlength="30" value="${esc(t.name)}" enterkeyhint="done"></label>
@@ -1262,9 +1264,9 @@ function teamEd(id,isNew){const t=S.teams.find(x=>x.id===id);if(!t)return;useTea
   <button class="b" data-tedra>+ Add player</button>
   <span class="lbl" style="margin-top:8px">Share this team with another device or coach</span><label class="chk"><input type="checkbox" id="tedpl" checked>Include its plays (${plays().filter(x=>x.team===t.id).length})</label>
   <div class="row"><button class="b" data-tshare="link" style="flex:1">Send link</button><button class="b" data-tshare="code" style="flex:1">Copy code</button></div><textarea id="tedcode" hidden readonly></textarea>
-  ${sameSport(so).length>1?`<button class="b" type="button" data-teddel style="color:#e03131">Delete this team</button>`:''}</form>`;prepTeamShare(t);
+  ${sameSport(so).length>1?`<button class="b" type="button" data-teddel style="color:#e03131">Delete this team</button>`:''}<div class="tedbar"><button class="b go" data-tdone>Done</button></div></form>`;prepTeamShare(t);
   ov.querySelectorAll('button').forEach(b=>{b.type='button';if(b.closest('.plist'))b.tabIndex=-1});const TF=[...ov.querySelectorAll('input[type=text]')];TF.forEach((x,k)=>x.setAttribute('enterkeyhint',k<TF.length-1?'next':'done'));
-  if(isNew){const n=ov.querySelector('#tedn');n.focus();n.select()}}
+  if(isNew){const n=ov.querySelector('#tedn');n.focus();n.select()}else if(keepY)ov.querySelector('.ted').scrollTop=keepY}
 function tedClose(){const ov=$('#ted');if(ov)ov.remove();tedId=null;save();if(!$('#home').hidden&&$('#home').querySelector('.gate'))showGate();else if(!$('#home').hidden)showHome();else if(!$('#game').hidden)gRender();else render()}
 document.addEventListener('input',e=>{if(!tedId||!e.target.closest('#ted'))return;const t=team(),id=e.target.id;
   if(e.target.value.includes('\t')){e.target.value=e.target.value.replace(/\t/g,'');tedStep(e.target,false)}
@@ -1284,8 +1286,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('#ted button');if
   if(d.tmas!==undefined){if(d.tmas)t.mascot=d.tmas;else delete t.mascot;save();teamEd(t.id);return}
   if(d.tedf){t.fmt=d.tedf;save();teamEd(t.id);return}
   if('tedra' in d){S.roster.push({id:'r'+nid(),label:'',first:'',last:'',nick:'',num:'',show:'first'});syncTeam();teamEd(t.id);const ins=document.querySelectorAll('#ted .pfi');ins[ins.length-1].focus();ins[ins.length-1].scrollIntoView({block:'center'});return}
-  if(d.tsh){const [i,v]=d.tsh.split(':'),x=S.roster[+i];if(x){x.show=v;save();teamEd(t.id)}return}
-  if(d.tpos){const [i,q]=d.tpos.split(':'),x=S.roster[+i];if(x){x.pos=posTog(x.pos||[],q);save();teamEd(t.id)}return}
+  if(d.tsh){const [i,v]=d.tsh.split(':'),x=S.roster[+i];if(x){x.show=v;save();b.parentNode.querySelectorAll('[data-tsh]').forEach(y=>y.setAttribute('aria-pressed',y===b));const pv=$('#tedp'+i);if(pv)pv.textContent=pName(x)+' · marker '+(pInit(x)||'?')}return}
+  if(d.tpos){const [i,q]=d.tpos.split(':'),x=S.roster[+i];if(x){x.pos=posTog(x.pos||[],q);save();b.setAttribute('aria-pressed',x.pos.includes(q))}return}
   if(d.tedrd){S.roster.splice(+d.tedrd,1);syncTeam();teamEd(t.id);return}
   if('teddel' in d){if(!d.armed){b.dataset.armed=1;b.textContent='Tap again to delete '+t.name;return}const so=teamSoc(t),to=S.teams.find(x=>x.id!==t.id&&teamSoc(x)===so);if(!to)return;S.teams=S.teams.filter(x=>x.id!==t.id);S.tid=to.id;S.roster=to.roster||(to.roster=[]);S.uc=to.uc||S.uc;S.sel=Object.assign({},S.sel,{[so?'soccer':'bb']:to.id});const L=plays();L.forEach(x=>{if(x.team===t.id)x.team=to.id});store.set('bbw.plays',L);toast('Team deleted. Its plays moved to '+to.name);tedClose()}});
 function goTeam(id,dst){useTeam(id);hc=teamSoc()?'full':'half';if(dst==='gd'){gLand=!(G&&G.team===S.tid);showGame()}else showHome()}
