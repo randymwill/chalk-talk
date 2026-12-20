@@ -158,6 +158,11 @@ textarea{width:100%;min-height:70px;font-size:13px}
 .gfd{display:flex;gap:4px}.gfd i{width:11px;height:11px;border-radius:50%;border:2px solid var(--mute)}.gfd i.x{background:#e03131;border-color:#e03131}
 .gfb{min-height:40px;font-size:13px;padding:0 8px}
 .gfo{position:absolute;top:6px;right:8px;font-size:11px;font-weight:800;color:#e03131;text-transform:uppercase}
+.gp.no{opacity:.28}.gp.no .gpb{cursor:not-allowed}
+.gpos{font-size:12px;font-weight:700;color:var(--acc);letter-spacing:.02em}
+.ghr{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--bar);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ghr .gmn{flex:1 1 60px}.ghr.off .gmn{opacity:.45;text-decoration:line-through}
+.ghr .seg .b{min-width:0;padding:0 10px;font-size:14px}
 .gtop #gopp{flex:1 1 140px;min-width:0}
 .gacts{display:flex;gap:8px;margin-left:auto}
 .grun{min-width:120px}
@@ -413,7 +418,7 @@ const pSync=x=>{x.label=pInit(x);return x};
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.sel=Object.assign({},S.sel,{[t.sport==='soccer'?'soccer':'bb']:id});S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='25';
+const VER='26';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -1095,7 +1100,7 @@ function pastHTML(t){const all=store.get('bbw.games')||[];if(all.some(g=>!g.id))
 function gGames(fn){const L=store.get('bbw.games')||[];fn(L);store.set('bbw.games',L);gRender()}
 function gSyncRoster(){if(!G)return;const t=S.teams.find(x=>x.id===G.team)||team(),src=t.roster||[],ids=new Set(src.map(x=>x.id));
   const keep=G.ros.filter(x=>!ids.has(x.id)&&(G.on.includes(x.id)||(G.pl[x.id]&&(G.pl[x.id].pts||G.pl[x.id].f||G.pl[x.id].sec>1))));
-  G.ros=src.filter(pHas).map((x,i)=>({id:x.id,label:pName(x)||'#'+(i+1),num:(x.num||'').trim()})).concat(keep);G.ros.forEach(x=>{if(!G.pl[x.id])G.pl[x.id]={pts:0,f:0,sec:0}});G.tname=t.name}
+  G.ros=src.filter(pHas).map((x,i)=>({id:x.id,label:pName(x)||'#'+(i+1),num:(x.num||'').trim(),pos:gSoc()?[]:(x.pos||[]).slice()})).concat(keep);if(!G.out)G.out=[];G.ros.forEach(x=>{if(!G.pl[x.id])G.pl[x.id]={pts:0,f:0,sec:0}});G.tname=t.name}
 function gDo(fn){gHist.push(JSON.stringify(G));if(gHist.length>200)gHist.shift();const was=new Set(G.on);fn();G.on.forEach(id=>{if(!was.has(id)&&G.pl[id])G.pl[id].st=0});gSave();gRender()}
 function gUpdate(){if(!G||!G.run)return;const now=Date.now();let dt=(now-G.last)/1000;G.last=now;if(dt<=0)return;dt=Math.min(dt,G.clock);G.clock-=dt;G.on.forEach(id=>{const q=G.pl[id];if(q){q.sec+=dt;q.st=(q.st||0)+dt}});
   if(G.clock<=0){G.clock=0;G.run=false;gSave();if(!$('#game').hidden&&!gLand)gRender();toast('End of '+perName(G.per));return}
@@ -1106,13 +1111,14 @@ function showGame(){closeSheets();$('#game').hidden=false;$('#home').hidden=true
 function gBonus(f){return f>=5?' · bonus':''}
 function gRender(){if($('#game').hidden)return;if(gLand){gLandRender();return}if(!G)return;gUpdate();gSyncRoster();
   const k=tfKey(G.per),uf=G.usF[k]||0,tf=G.themF[k]||0,lab=id=>(G.ros.find(x=>x.id===id)||{label:'?'}).label;
-  const card=x=>{const p=G.pl[x.id],on=G.on.includes(x.id),out=p.f>=5,pend=gPend&&(gPend.id===x.id);
-    return `<div class="gp${on?' on':''}${out?' fo':''}${pend?' pend':''}"><button class="gpb" data-gp="${x.id}"><span class="gl">${esc(x.label)}</span>${x.num?`<span class="gm">#${esc(x.num)}</span>`:''}<span class="gm"><span data-min="${x.id}">${mmss(p.sec)}</span> min · ${gSoc()?p.pts+' goal'+(p.pts===1?'':'s'):p.pts+' pts'}</span>${on?`<span class="gm">on for <span data-st="${x.id}">${mmss(p.st||0)}</span></span>`:''}</button>${gSoc()?'':`<div class="gfr"><span class="gfd" aria-label="${p.f} fouls">${[1,2,3,4,5].map(i=>`<i class="${i<=p.f?'x':''}"></i>`).join('')}</span><button class="b gfb" data-gfoul="${x.id}">+ Foul</button></div>`}${out?'<span class="gfo">Fouled out</span>':''}</div>`};
-  const onP=G.ros.filter(x=>G.on.includes(x.id)),bench=G.ros.filter(x=>!G.on.includes(x.id));
+  const card=x=>{const p=G.pl[x.id],on=G.on.includes(x.id),out=p.f>=5,pend=gPend&&(gPend.id===x.id),no=gPend&&!gPend.all&&((gPend.k==='out'&&!on)||(gPend.k==='in'&&on))&&!fits(gPend.id,x.id);
+    return `<div class="gp${on?' on':''}${out?' fo':''}${pend?' pend':''}${no?' no':''}"><button class="gpb" data-gp="${x.id}"><span class="gl">${esc(x.label)}</span>${x.pos&&x.pos.length?`<span class="gpos">${esc(x.pos.join(' · '))}</span>`:''}${x.num?`<span class="gm">#${esc(x.num)}</span>`:''}<span class="gm"><span data-min="${x.id}">${mmss(p.sec)}</span> min · ${gSoc()?p.pts+' goal'+(p.pts===1?'':'s'):p.pts+' pts'}</span>${on?`<span class="gm">on for <span data-st="${x.id}">${mmss(p.st||0)}</span></span>`:''}</button>${gSoc()?'':`<div class="gfr"><span class="gfd" aria-label="${p.f} fouls">${[1,2,3,4,5].map(i=>`<i class="${i<=p.f?'x':''}"></i>`).join('')}</span><button class="b gfb" data-gfoul="${x.id}">+ Foul</button></div>`}${out?'<span class="gfo">Fouled out</span>':''}</div>`};
+  const onP=G.ros.filter(x=>G.on.includes(x.id)),bench=G.ros.filter(x=>!G.on.includes(x.id)&&gHere(x.id)),away=G.ros.filter(x=>!G.on.includes(x.id)&&!gHere(x.id));
+  const pf=c=>{if(!gPend||gPend.all||!posOf(gPend.id).length)return '';const n=c.filter(x=>!fits(gPend.id,x.id)).length;if(!n)return '';return `<span class="lbl">${n<c.length?'Showing who can play':'Nobody available plays'} ${esc(posOf(gPend.id).join(' or '))}.</span><button class="b" data-gall>Show everyone</button>`};
   let hint='';
   if(gPend&&gPend.k==='score')hint=`<b>Who scored${gSoc()?'':' '+gPend.n}?</b> ${onP.map(x=>`<button class="b" data-gsc="${x.id}">${esc(x.label)}</button>`).join('')}<button class="b" data-gsc="">Not sure</button><button class="b" data-gcancel>Cancel</button>`;
-  else if(gPend&&gPend.k==='in')hint=`<b>${esc(lab(gPend.id))} comes in. Tap who comes out.</b><button class="b" data-gcancel>Cancel</button>`;
-  else if(gPend&&gPend.k==='out')hint=`<b>${esc(lab(gPend.id))} comes out. Tap who goes in.</b><button class="b" data-gsit>Just sit ${esc(lab(gPend.id))}</button><button class="b" data-gcancel>Cancel</button>`;
+  else if(gPend&&gPend.k==='in')hint=`<b>${esc(lab(gPend.id))} comes in. Tap who comes out.</b>${pf(onP)}<button class="b" data-gcancel>Cancel</button>`;
+  else if(gPend&&gPend.k==='out')hint=`<b>${esc(lab(gPend.id))} comes out. Tap who goes in.</b>${pf(bench.filter(x=>G.pl[x.id].f<5))}<button class="b" data-gsit>Just sit ${esc(lab(gPend.id))}</button><button class="b" data-gcancel>Cancel</button>`;
   else if(!G.ros.length)hint='<b>Add players to the roster in Settings, then start a new game.</b>';
   else if(G.on.length<onN())hint=`<b>Tap ${onN()-G.on.length} more player${G.on.length===onN()-1?'':'s'} to put them on the ${gSoc()?'field':'court'}.</b>`;
   else hint='<span class="lbl">Tap a player to sub. Score buttons ask who scored.</span>';
@@ -1121,24 +1127,35 @@ function gRender(){if($('#game').hidden)return;if(gLand){gLandRender();return}if
   <div class="gsb"><div class="gside"><span class="gname">${esc(G.tname)}</span><span class="gscore">${G.us}</span><div class="row">${gSoc()?'<button class="b gbig" data-gus="1">+ Goal</button>':[1,2,3].map(n=>`<button class="b gbig" data-gus="${n}">+${n}</button>`).join('')}</div>${gSoc()?'':`<span class="lbl">Team fouls ${uf}${bonusAt(uf)?' · they’re in the '+bonusAt(uf):''}</span>`}</div>
   <div class="gmid"><div class="row"><button class="b" data-gper="-1" aria-label="Previous period">${ic('<path d="M15 5l-7 7 7 7"/>')}</button><b class="gpn">${perName(G.per)}</b><button class="b" data-gper="1" aria-label="Next period">${ic('<path d="M9 5l7 7-7 7"/>')}</button></div><span class="gclock${G.run?' run':''}" id="gClock">${mmss(G.clock)}</span><div class="row"><button class="b ${G.run?'':'go'} gbig grun" data-grun>${G.run?'Stop clock':'Start clock'}</button><button class="b" data-gadj aria-pressed="${gAdj}">Adjust</button></div>${adj}</div>
   <div class="gside"><span class="gname">${esc(G.opp||'Opponent')}</span><span class="gscore">${G.them}</span><div class="row">${gSoc()?'<button class="b gbig" data-gthem="1">+ Goal</button>':[1,2,3].map(n=>`<button class="b gbig" data-gthem="${n}">+${n}</button>`).join('')}</div>${gSoc()?'':`<span class="lbl">Team fouls ${tf}${bonusAt(tf)?' · we’re in the '+bonusAt(tf):''} <button class="b" data-gtf="1">+F</button><button class="b" data-gtf="-1">−F</button></span>`}</div></div>
-  <div class="seg gtabs" role="tablist"><button class="b" data-gview="court" aria-pressed="${gView==='court'}">Players</button><button class="b" data-gview="min" aria-pressed="${gView==='min'}">Playing time</button></div>
-  ${gView==='min'?gMinutes():`<div class="ghint">${hint}</div>
+  <div class="seg gtabs" role="tablist"><button class="b" data-gview="court" aria-pressed="${gView==='court'}">Players</button><button class="b" data-gview="min" aria-pressed="${gView==='min'}">Playing time</button><button class="b" data-gview="here" aria-pressed="${gView==='here'}">Who’s here</button></div>
+  ${gView==='min'?gMinutes():gView==='here'?gHereView():`<div class="ghint">${hint}</div>
   <h2>On the ${gSoc()?'field':'court'}</h2><div class="gpl">${onP.map(card).join('')||'<p class="empty">Nobody yet.</p>'}</div>
-  <h2>Bench</h2><div class="gpl">${bench.map(card).join('')||`<p class="empty">Everyone is on the ${gSoc()?'field':'court'}.</p>`}</div>`}</div>`;
+  <h2>Bench</h2><div class="gpl">${bench.map(card).join('')||`<p class="empty">Everyone is on the ${gSoc()?'field':'court'}.</p>`}</div>${away.length?`<p class="lbl" style="margin-top:12px">Not here: ${away.map(x=>esc(x.label)).join(', ')} <button class="b" data-gview="here">Change</button></p>`:''}`}</div>`;
 }
-function gSuggest(){if(G.on.length<onN())return null;const ok=G.ros.filter(x=>!G.on.includes(x.id)&&G.pl[x.id].f<5);if(!ok.length)return null;
-  const inn=ok.reduce((a,x)=>G.pl[x.id].sec<G.pl[a.id].sec?x:a),out=G.ros.filter(x=>G.on.includes(x.id)).reduce((a,x)=>G.pl[x.id].sec>G.pl[a.id].sec?x:a);
-  return G.pl[out.id].sec-G.pl[inn.id].sec>=45?{inn,out}:null}
-function gMinutes(){const R=G.ros.map(x=>({x,p:G.pl[x.id],on:G.on.includes(x.id)})).sort((a,b)=>b.p.sec-a.p.sec||a.x.label.localeCompare(b.x.label));
+/* who's at the game, and positions (basketball: PG, Wing, Post) for subs */
+const POS=['PG','Wing','Post'];
+const gHere=id=>!((G&&G.out)||[]).includes(id);
+const posOf=id=>((G.ros.find(x=>x.id===id)||{}).pos)||[];
+const fits=(a,b)=>{const A=posOf(a),B=posOf(b);return !A.length||!B.length||A.some(p=>B.includes(p))};
+const gLab=id=>(G.ros.find(x=>x.id===id)||{label:'?'}).label;
+const noFit=id=>toast(gLab(id)+' and '+gLab(gPend.id)+' don’t play the same position. Tap Show everyone to allow it.');
+const gShown=(g,id)=>{const p=g.pl[id];return !(g.out||[]).includes(id)||p.sec>1||p.pts>0||p.f>0};
+const posTog=(p,q)=>p.includes(q)?p.filter(x=>x!==q):POS.filter(x=>x===q||p.includes(x));
+function gSuggest(){if(G.on.length<onN())return null;const ok=G.ros.filter(x=>!G.on.includes(x.id)&&gHere(x.id)&&G.pl[x.id].f<5);let best=null,bd=45;
+  G.ros.filter(x=>G.on.includes(x.id)).forEach(o=>ok.forEach(i=>{if(!fits(o.id,i.id))return;const d=G.pl[o.id].sec-G.pl[i.id].sec;if(d>=bd){bd=d;const A=posOf(o.id),B=posOf(i.id);best={inn:i,out:o,at:A.length&&B.length?A.filter(p=>B.includes(p)).join(' or '):''}}}));
+  return best}
+function gHereView(){const n=G.ros.filter(x=>gHere(x.id)).length,so=gSoc();
+  return `<div class="ghint"><span class="lbl"><b>${n} of ${G.ros.length} here.</b> Players marked Not here are left off the bench, playing time and sub suggestions for this game.${so?'':' Positions save to the roster for every game. A player with no position can sub for anyone.'}</span></div><div class="gmt">${G.ros.map(x=>{const h=gHere(x.id),p=x.pos||[];return `<div class="ghr${h?'':' off'}"><span class="gmn">${esc(x.label)}</span><div class="seg" role="group" aria-label="${esc(x.label)} at the game"><button class="b" data-gav="${x.id}" data-v="1" aria-pressed="${h}">Here</button><button class="b" data-gav="${x.id}" data-v="0" aria-pressed="${!h}">Not here</button></div>${so?'':`<div class="seg" role="group" aria-label="${esc(x.label)} positions">${POS.map(q=>`<button class="b" data-gpos="${x.id}|${q}" aria-pressed="${p.includes(q)}">${q}</button>`).join('')}</div>`}</div>`}).join('')}</div>`}
+function gMinutes(){const R=G.ros.filter(x=>gHere(x.id)).map(x=>({x,p:G.pl[x.id],on:G.on.includes(x.id)})).sort((a,b)=>b.p.sec-a.p.sec||a.x.label.localeCompare(b.x.label));
   const n=R.filter(r=>r.p.f<5||r.p.sec>0).length||1,tot=R.reduce((a,r)=>a+r.p.sec,0),fair=tot/n,max=Math.max(fair,...R.map(r=>r.p.sec),1),sg=gSuggest();
   const diff=d=>Math.abs(d)<15?'<span class="gdf ev">even</span>':`<span class="gdf ${d>0?'ov':'un'}">${d>0?'+':'−'}${mmss(Math.abs(d))}</span>`;
-  return `${sg?`<div class="ghint"><span><b>Suggested sub:</b> ${esc(sg.inn.label)} (${mmss(G.pl[sg.inn.id].sec)}) in for ${esc(sg.out.label)} (${mmss(G.pl[sg.out.id].sec)})</span><button class="b go" data-gsug="${sg.inn.id}|${sg.out.id}">Make this sub</button></div>`:`<div class="ghint"><span class="lbl">${tot?'Playing time is close to even right now.':'Start the clock to track playing time.'}</span></div>`}
+  return `${sg?`<div class="ghint"><span><b>Suggested sub:</b> ${esc(sg.inn.label)} (${mmss(G.pl[sg.inn.id].sec)}) in for ${esc(sg.out.label)} (${mmss(G.pl[sg.out.id].sec)})${sg.at?' at '+esc(sg.at):''}</span><button class="b go" data-gsug="${sg.inn.id}|${sg.out.id}">Make this sub</button></div>`:`<div class="ghint"><span class="lbl">${tot?'Playing time is close to even right now.':'Start the clock to track playing time.'}</span></div>`}
   <p class="lbl" style="margin:10px 2px">Even share so far: <b>${mmss(fair)}</b> each. Most at the top. The line on each bar is the even share.</p>
   <div class="gmt">${R.map(r=>`<div class="gmr${r.on?' on':''}${r.p.f>=5?' fo':''}"><span class="gmn">${r.on?'<i class="gdot"></i>':''}${esc(r.x.label)}</span><span class="gmb"><i style="width:${(r.p.sec/max*100).toFixed(1)}%"></i><b style="left:${(fair/max*100).toFixed(1)}%"></b></span><span class="gmv">${mmss(r.p.sec)}</span>${diff(r.p.sec-fair)}</div>`).join('')}</div>
-  <p class="lbl" style="margin-top:8px"><i class="gdot"></i> on the ${gSoc()?'field':'court'} now</p>`}
-function gBoxText(g){const r=g.ros.map(x=>{const p=g.pl[x.id];return gSoc(g)?`${x.label}: ${mmss(p.sec)} min, ${p.pts} goal${p.pts===1?'':'s'}`:`${x.label}: ${mmss(p.sec)} min, ${p.pts} pts, ${p.f} fouls`});return `${g.tname} ${g.us}, ${g.opp||'Opponent'} ${g.them}${g.done?' (final)':' ('+perName(g.per,g)+' '+mmss(g.clock)+')'}\n${new Date(g.date).toLocaleDateString()}\n\n${r.join('\n')}`}
+  <p class="lbl" style="margin-top:8px"><i class="gdot"></i> on the ${gSoc()?'field':'court'} now${G.ros.some(x=>!gHere(x.id))?' · Not here (left out): '+G.ros.filter(x=>!gHere(x.id)).map(x=>esc(x.label)).join(', '):''}</p>`}
+function gBoxText(g){const r=g.ros.filter(x=>gShown(g,x.id)).map(x=>{const p=g.pl[x.id];return gSoc(g)?`${x.label}: ${mmss(p.sec)} min, ${p.pts} goal${p.pts===1?'':'s'}`:`${x.label}: ${mmss(p.sec)} min, ${p.pts} pts, ${p.f} fouls`});return `${g.tname} ${g.us}, ${g.opp||'Opponent'} ${g.them}${g.done?' (final)':' ('+perName(g.per,g)+' '+mmss(g.clock)+')'}\n${new Date(g.date).toLocaleDateString()}\n\n${r.join('\n')}`}
 function gBox(g){const ov=document.createElement('div');ov.className='rec';ov.style.position='fixed';ov.style.zIndex=40;
-  ov.innerHTML=`<div style="justify-items:stretch;text-align:left;width:min(520px,100%)"><b style="font-size:19px">${esc(g.tname)} ${g.us}, ${esc(g.opp||'Opponent')} ${g.them}</b><span class="lbl">${new Date(g.date).toLocaleDateString()} · ${g.done?'Final':perName(g.per,g)+' '+mmss(g.clock)}</span><table class="gbx"><tr><th>Player</th><th>Min</th><th>${gSoc(g)?'Goals':'Pts'}</th>${gSoc(g)?'':'<th>Fouls</th>'}</tr>${g.ros.map(x=>{const p=g.pl[x.id];return `<tr><td>${esc(x.label)}</td><td>${mmss(p.sec)}</td><td>${p.pts}</td>${gSoc(g)?'':`<td>${p.f}</td>`}</tr>`}).join('')}<tr><td><b>Team</b></td><td></td><td><b>${g.us}</b></td>${gSoc(g)?'':`<td><b>${g.ros.reduce((a,x)=>a+g.pl[x.id].f,0)}</b></td>`}</tr></table><div class="row"><button class="b go" data-bshare>Share</button><button class="b" data-bx>Close</button></div></div>`;
+  ov.innerHTML=`<div style="justify-items:stretch;text-align:left;width:min(520px,100%)"><b style="font-size:19px">${esc(g.tname)} ${g.us}, ${esc(g.opp||'Opponent')} ${g.them}</b><span class="lbl">${new Date(g.date).toLocaleDateString()} · ${g.done?'Final':perName(g.per,g)+' '+mmss(g.clock)}</span><table class="gbx"><tr><th>Player</th><th>Min</th><th>${gSoc(g)?'Goals':'Pts'}</th>${gSoc(g)?'':'<th>Fouls</th>'}</tr>${g.ros.filter(x=>gShown(g,x.id)).map(x=>{const p=g.pl[x.id];return `<tr><td>${esc(x.label)}</td><td>${mmss(p.sec)}</td><td>${p.pts}</td>${gSoc(g)?'':`<td>${p.f}</td>`}</tr>`}).join('')}<tr><td><b>Team</b></td><td></td><td><b>${g.us}</b></td>${gSoc(g)?'':`<td><b>${g.ros.reduce((a,x)=>a+g.pl[x.id].f,0)}</b></td>`}</tr></table><div class="row"><button class="b go" data-bshare>Share</button><button class="b" data-bx>Close</button></div></div>`;
   document.body.appendChild(ov);ov.querySelector('[data-bx]').onclick=()=>ov.remove();
   ov.querySelector('[data-bshare]').onclick=()=>{const t=gBoxText(g);if(navigator.share)navigator.share({title:'Box score',text:t}).catch(()=>{});else(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Box score copied'),()=>toast('Couldn’t copy'))}}
 $('#game').addEventListener('input',e=>{if(e.target.id==='gopp'){G.opp=e.target.value;gSave()}else if(e.target.id.startsWith('gros')){const x=S.roster[+e.target.id.slice(4)];if(x){x.label=e.target.value;syncTeam();store.set('bbw.set',S)}}});
@@ -1168,6 +1185,9 @@ $('#game').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(d.gview){gView=d.gview;gPend=null;gRender();return}
   if(d.gsug){const [inn,out]=d.gsug.split('|');gDo(()=>{G.on=G.on.map(x=>x===out?inn:x)});toast('Sub made');return}
   if('gcancel' in d){gPend=null;gRender();return}
+  if('gall' in d){if(gPend){gPend.all=1;gRender()}return}
+  if(d.gav){const id=d.gav,here=d.v==='1';if(here===gHere(id))return;gUpdate();gPend=null;gDo(()=>{G.out=(G.out||[]).filter(x=>x!==id);if(!here){G.out.push(id);G.on=G.on.filter(x=>x!==id)}});return}
+  if(d.gpos){const [id,q]=d.gpos.split('|'),t=S.teams.find(x=>x.id===G.team),r=t&&(t.roster||[]).find(x=>x.id===id);if(!r){toast('That player is no longer on the roster.');return}r.pos=posTog(r.pos||[],q);store.set('bbw.set',S);if(typeof save==='function')save();gRender();return}
   if('grun' in d){gRun(!G.run);return}
   if('gadj' in d){gAdj=!gAdj;gRender();return}
   if(d.gclk){gUpdate();G.clock=Math.max(0,Math.min(G.per<=npOf(G)?G.len:G.ot,G.clock+ +d.gclk));gSave();gRender();return}
@@ -1184,8 +1204,8 @@ $('#game').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(d.gp){const id=d.gp,on=G.on.includes(id);gUpdate();
     if(gPend&&gPend.k==='score')return;
     if(gPend&&gPend.id===id){gPend=null;gRender();return}
-    if(gPend&&gPend.k==='in'&&on){const inn=gPend.id;gPend=null;gDo(()=>{G.on=G.on.map(x=>x===id?inn:x)});return}
-    if(gPend&&gPend.k==='out'&&!on){if(G.pl[id].f>=5){toast('That player fouled out');return}const out=gPend.id;gPend=null;gDo(()=>{G.on=G.on.map(x=>x===out?id:x)});return}
+    if(gPend&&gPend.k==='in'&&on){if(!gPend.all&&!fits(gPend.id,id)){noFit(id);return}const inn=gPend.id;gPend=null;gDo(()=>{G.on=G.on.map(x=>x===id?inn:x)});return}
+    if(gPend&&gPend.k==='out'&&!on){if(G.pl[id].f>=5){toast('That player fouled out');return}if(!gPend.all&&!fits(gPend.id,id)){noFit(id);return}const out=gPend.id;gPend=null;gDo(()=>{G.on=G.on.map(x=>x===out?id:x)});return}
     if(on){gPend={k:'out',id};gRender();return}
     if(G.pl[id].f>=5){toast('That player fouled out');return}
     if(G.on.length<onN()){gDo(()=>{G.on.push(id)});return}
@@ -1237,8 +1257,8 @@ function teamEd(id,isNew){const t=S.teams.find(x=>x.id===id);if(!t)return;useTea
   <span class="lbl">Team color</span><div class="row">${COLS.map(c=>`<button class="sw" data-tcol="${c}" style="background:${cssBg(c)}" aria-pressed="${S.uc===c}" aria-label="${c===RBW?'Rainbow':'Color'}"></button>`).join('')}</div>
   <span class="lbl">Mascot</span><div class="mpick">${[['','None']].concat(Object.entries(MASCOTS).map(([k,v])=>[k,v[0]])).map(([k,n])=>`<button class="b" data-tmas="${k}" aria-pressed="${(t.mascot||'')===k}">${k?`<b class="masc" style="color:${solid(S.uc)}">${mascotSVG(k)}</b>`:''}${n}</button>`).join('')}</div>
   ${so?`<span class="lbl">Field size for new plays</span><div class="seg">${Object.entries(SFMT).map(([k,f])=>`<button class="b" data-tedf="${k}" aria-pressed="${(t.fmt||'11')===k}">${f.name}</button>`).join('')}</div>`:''}
-  <span class="lbl">Roster · ${S.roster.filter(pHas).length} players. Whiteboard markers always show initials. Pick what Game Day shows for each player.</span>
-  <div class="plist">${S.roster.map((x,i)=>`<div class="prow"><input type="text" class="pnum" id="tedr${i}_num" maxlength="3" inputmode="numeric" placeholder="#" value="${esc(x.num||'')}" aria-label="Uniform number"><input type="text" class="pfi" id="tedr${i}_first" maxlength="30" placeholder="First name" value="${esc(x.first||'')}" autocapitalize="words"><input type="text" class="pla" id="tedr${i}_last" maxlength="30" placeholder="Last name" value="${esc(x.last||'')}" autocapitalize="words"><input type="text" class="pni" id="tedr${i}_nick" maxlength="20" placeholder="Nickname" value="${esc(x.nick||'')}"><div class="psh"><span class="lbl">Game Day shows</span><div class="seg">${[['first','First name'],['init','Initials'],['nick','Nickname']].map(o=>`<button class="b" data-tsh="${i}:${o[0]}" aria-pressed="${(x.show||'first')===o[0]}">${o[1]}</button>`).join('')}</div><span class="lbl pprev" id="tedp${i}">${esc(pName(x))} · marker ${esc(pInit(x)||'?')}</span></div><button class="b pdel" data-tedrd="${i}" aria-label="Remove player">×</button></div>`).join('')}</div>
+  <span class="lbl">Roster · ${S.roster.filter(pHas).length} players. Whiteboard markers always show initials. Pick what Game Day shows for each player${so?'':', and the positions each one plays (Game Day uses them for subs)'}.</span>
+  <div class="plist">${S.roster.map((x,i)=>`<div class="prow"><input type="text" class="pnum" id="tedr${i}_num" maxlength="3" inputmode="numeric" placeholder="#" value="${esc(x.num||'')}" aria-label="Uniform number"><input type="text" class="pfi" id="tedr${i}_first" maxlength="30" placeholder="First name" value="${esc(x.first||'')}" autocapitalize="words"><input type="text" class="pla" id="tedr${i}_last" maxlength="30" placeholder="Last name" value="${esc(x.last||'')}" autocapitalize="words"><input type="text" class="pni" id="tedr${i}_nick" maxlength="20" placeholder="Nickname" value="${esc(x.nick||'')}"><div class="psh"><span class="lbl">Game Day shows</span><div class="seg">${[['first','First name'],['init','Initials'],['nick','Nickname']].map(o=>`<button class="b" data-tsh="${i}:${o[0]}" aria-pressed="${(x.show||'first')===o[0]}">${o[1]}</button>`).join('')}</div>${so?'':`<span class="lbl">Plays</span><div class="seg" role="group" aria-label="Positions">${POS.map(q=>`<button class="b" data-tpos="${i}:${q}" aria-pressed="${(x.pos||[]).includes(q)}">${q}</button>`).join('')}</div>`}<span class="lbl pprev" id="tedp${i}">${esc(pName(x))} · marker ${esc(pInit(x)||'?')}</span></div><button class="b pdel" data-tedrd="${i}" aria-label="Remove player">×</button></div>`).join('')}</div>
   <button class="b" data-tedra>+ Add player</button>
   <span class="lbl" style="margin-top:8px">Share this team with another device or coach</span><label class="chk"><input type="checkbox" id="tedpl" checked>Include its plays (${plays().filter(x=>x.team===t.id).length})</label>
   <div class="row"><button class="b" data-tshare="link" style="flex:1">Send link</button><button class="b" data-tshare="code" style="flex:1">Copy code</button></div><textarea id="tedcode" hidden readonly></textarea>
@@ -1265,6 +1285,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#ted button');if
   if(d.tedf){t.fmt=d.tedf;save();teamEd(t.id);return}
   if('tedra' in d){S.roster.push({id:'r'+nid(),label:'',first:'',last:'',nick:'',num:'',show:'first'});syncTeam();teamEd(t.id);const ins=document.querySelectorAll('#ted .pfi');ins[ins.length-1].focus();ins[ins.length-1].scrollIntoView({block:'center'});return}
   if(d.tsh){const [i,v]=d.tsh.split(':'),x=S.roster[+i];if(x){x.show=v;save();teamEd(t.id)}return}
+  if(d.tpos){const [i,q]=d.tpos.split(':'),x=S.roster[+i];if(x){x.pos=posTog(x.pos||[],q);save();teamEd(t.id)}return}
   if(d.tedrd){S.roster.splice(+d.tedrd,1);syncTeam();teamEd(t.id);return}
   if('teddel' in d){if(!d.armed){b.dataset.armed=1;b.textContent='Tap again to delete '+t.name;return}const so=teamSoc(t),to=S.teams.find(x=>x.id!==t.id&&teamSoc(x)===so);if(!to)return;S.teams=S.teams.filter(x=>x.id!==t.id);S.tid=to.id;S.roster=to.roster||(to.roster=[]);S.uc=to.uc||S.uc;S.sel=Object.assign({},S.sel,{[so?'soccer':'bb']:to.id});const L=plays();L.forEach(x=>{if(x.team===t.id)x.team=to.id});store.set('bbw.plays',L);toast('Team deleted. Its plays moved to '+to.name);tedClose()}});
 function goTeam(id,dst){useTeam(id);hc=teamSoc()?'full':'half';if(dst==='gd'){gLand=!(G&&G.team===S.tid);showGame()}else showHome()}
