@@ -15,7 +15,7 @@ let busy=false,again=false,deb=0,timer=0,state='';
 
 /* notice local saves */
 const origSet=CT.store.set;
-CT.store.set=(k,v)=>{origSet(k,v);if(C&&WATCH.has(k)){clearTimeout(deb);deb=setTimeout(cycle,1500)}};
+CT.store.set=(k,v)=>{const ok=origSet(k,v);if(C&&WATCH.has(k)){clearTimeout(deb);deb=setTimeout(cycle,1500)}return ok};
 
 /* helpers */
 function hash(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)}return (h>>>0).toString(36)+'.'+s.length}
@@ -79,7 +79,7 @@ function applyAll(recs,replace){const S=CT.S;let L=CT.store.get('bbw.plays')||[]
     if(r.del){if(i>=0)L.splice(i,1);continue}const x=JSON.parse(r.d);if(i>=0)L[i]=x;else L.unshift(x)}
   for(const r of Gm){const [,id]=splitKey(r.key),i=GL.findIndex(g=>g.id===id);if(r.del){if(i>=0)GL.splice(i,1);continue}const g=JSON.parse(r.d);if(i>=0)GL[i]=g;else GL.push(g)}
   const dt=g=>new Date(g.date||0).getTime()||0;GL.sort((a,b)=>dt(b)-dt(a));
-  origSet('bbw.set',S);origSet('bbw.plays',L);origSet('bbw.games',GL.slice(0,40));
+  origSet('bbw.set',S);origSet('bbw.plays',L);origSet('bbw.games',GL);
   if(curDel){CT.P.id=CT.nid();CT.P.name='';CT.ui();origSet('bbw.cur',{P:CT.P,cur:CT.cur})}
   else if(curHit&&!CT.playing&&curHit.data&&Array.isArray(curHit.data.steps)&&curHit.data.steps.length){CT.P=CT.clone(curHit.data);CT.cur=Math.min(CT.cur,CT.P.steps.length-1);origSet('bbw.cur',{P:CT.P,cur:CT.cur});CT.render();CT.ui()}}
 
