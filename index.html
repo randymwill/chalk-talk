@@ -487,7 +487,7 @@ const pSync=x=>{x.label=pInit(x);return x};
 const team=()=>S.teams.find(x=>x.id===S.tid)||S.teams[0];
 function useTeam(id){const t=S.teams.find(x=>x.id===id);if(!t)return;syncTeam();S.tid=id;S.sel=Object.assign({},S.sel,{[t.sport==='soccer'?'soccer':'bb']:id});S.roster=t.roster||(t.roster=[]);S.uc=t.uc||S.uc;store.set('bbw.set',S)}
 function syncTeam(){const t=team();t.roster=S.roster;t.uc=S.uc}
-const VER='33';
+const VER='34';
 let S=loadS(store.get('bbw.set'));
 let P,cur=0,mode='move',style='cut',ink=INKS[0],undo=[],redo=[],playing=false,speed=1,lastCourt=null;
 const step=()=>P.steps[cur];
@@ -1525,7 +1525,9 @@ const smpOk=x=>(x[4]==='soccer')===teamSoc();
 function thumbOf(d){const keep=P;try{P=clone(d);P.steps.forEach(ensure);return stepSVG(0)}catch(e){return ''}finally{P=keep}}
 let hc=null;
 const mine=()=>plays().map((x,i)=>[x,i]).filter(([x])=>x.team===S.tid);
-function showHome(){if(playing)stop();if(present)setPresent(false);closeSheets();hc=hc||(teamSoc()?'full':P.court||'half');
+// Redrawing the page that is already open keeps its scroll position; arriving from another page starts at the top.
+const homeY=gate=>{const h=$('#home');return !h.hidden&&h.firstChild&&!!h.querySelector('.gate')===gate?h.scrollTop:0};
+function showHome(){const y=homeY(false);if(playing)stop();if(present)setPresent(false);closeSheets();hc=hc||(teamSoc()?'full':P.court||'half');
   const M=mine(),card=(attr,d,name,sub)=>`<button class="b card" ${attr}><span class="th">${thumbOf(d)}</span><span class="ct">${esc(name)}<small>${sub}</small></span></button>`,meta=d=>`${d.steps.length} step${d.steps.length>1?'s':''} · ${d.court==='full'?'full':'half'} ${d.sport==='soccer'?'field':'court'}${d.side==='def'?' · defense':''}`;
   let smp='',c='';SAMPLES.forEach((x,i)=>{if(!smpOk(x))return;if(x[0]!==c){smp+=(c?'</div>':'');c=x[0];smp+=''+`<h2>Sample plays · ${c}</h2><div class="smp">`}smp+=`<button class="b" data-smp="${i}">${esc(x[1])}<small>${esc(x[2])}</small></button>`});
   const same=(P.sport==='soccer')===teamSoc();
@@ -1534,12 +1536,12 @@ function showHome(){if(playing)stop();if(present)setPresent(false);closeSheets()
 
   <h2>${esc(team().name)} plays</h2>${M.length?`<div class="cards">${M.map(([x,i])=>card(`data-hopen="${i}"`,x.data,x.name,meta(x.data))).join('')}</div>`:'<p class="empty">Name a play in the top bar and it shows up here.</p>'}
   ${smp}</div></div>`;
-  $('#home').hidden=false;$('#home').scrollTop=0}
+  $('#home').hidden=false;$('#home').scrollTop=y}
 function hideHome(){$('#home').hidden=true;render()}
 /* start page: pick a sport, then Whiteboard or Game Day; a team picker shows when a sport has more than one team */
 const SPIC={bb:'<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ef7d22" stroke="#4a2306" stroke-width="2"/><path d="M4 24h40M24 4v40M10 10c8 6 8 22 0 28M38 10c-8 6-8 22 0 28" fill="none" stroke="#4a2306" stroke-width="2"/></svg>',
   soccer:'<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#fff" stroke="#16181d" stroke-width="2"/><path d="M24 15l8.6 6.2-3.3 10.1H18.7l-3.3-10.1z" fill="#16181d"/><path d="M24 15V5M32.6 21.2l9-3.6M29.3 31.3l5.6 8.4M18.7 31.3l-5.6 8.4M15.4 21.2l-9-3.6" stroke="#16181d" stroke-width="2"/></svg>'};
-function showGate(pick){gLeave();if(playing)stop();if(present)setPresent(false);closeSheets();$('#game').hidden=true;
+function showGate(pick){const y=homeY(true);gLeave();if(playing)stop();if(present)setPresent(false);closeSheets();$('#game').hidden=true;
   const card=(k,name)=>{const so=k==='soccer',T=sameSport(so),sl=selTeam(so);return `<div class="sport"><div class="spic">${SPIC[k]}</div><h2>${name}</h2>
     <div class="tchips" role="group" aria-label="${name} team">${T.map(t=>`<button class="b tchip" data-gsel="${t.id}" aria-pressed="${sl&&sl.id===t.id}">${t.mascot?`<b class="masc" style="color:${solid(t.uc||S.uc)}">${mascotSVG(t.mascot)}</b>`:`<i style="background:${cssBg(t.uc||S.uc)}"></i>`}<span>${esc(t.name)}</span></button>`).join('')}<button class="b tchip add" data-gadd="${k}">${ic('<path d="M12 5v14M5 12h14"/>')}Add team</button></div><div class="spf"></div>
     ${sl?`<button class="b tedit" data-gedit="${sl.id}" aria-label="Edit ${esc(sl.name)}: name, color, roster">${ic('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>')}<span>Edit ${esc(sl.name)}</span></button>`:'<p class="lbl">Add a team to get started.</p>'}<div class="spb"><button class="b gbtn" data-gsp="${k}" data-gdst="wb">${ic('<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M7 9l3 3M10 9l-3 3M14 13a2 2 0 104 0 2 2 0 10-4 0M10 10.5h4"/>')}Whiteboard</button><button class="b gbtn" data-gsp="${k}" data-gdst="gd">${ic('<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M12 4v13M8 21h8M12 17v4M6 9v3M16.5 8.5h2v1.5h-2v1.5h2"/>')}Game Day</button></div></div>`};
@@ -1548,7 +1550,7 @@ function showGate(pick){gLeave();if(playing)stop();if(present)setPresent(false);
   ${G&&gt?`<div class="ghint glive"><span><b>Game in progress:</b> ${esc(G.tname)} ${G.us}–${G.them} ${esc(G.opp||'Opponent')} · ${perName(G.per)} ${mmss(G.clock)}</span><button class="b go" data-gres>Resume game</button></div>`:''}
   <div class="sports">${card('bb','Basketball')}${card('soccer','Soccer')}</div><div class="gfoot"><button class="b" data-gpaste>${ic('<path d="M8 4h8v3H8z"/><path d="M16 5h2a1 1 0 011 1v14a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h2"/><path d="M12 10v7M9 14l3 3 3-3"/>')}Add a shared team</button><button class="b" data-gsync>${ic('<path d="M7 18a4.5 4.5 0 01-.6-9A6 6 0 0118 9.5a4.2 4.2 0 01-.5 8.5z"/><path d="M10 13.5l2-2 2 2M12 11.5V16"/>')}<span class="gsyncL">Sync</span></button></div><p class="lbl gver">Chalk Talk version ${VER}</p></div>
   ${pick?`<div class="rec" style="position:fixed;z-index:40"><div style="justify-items:stretch;width:min(420px,100%)"><b style="font-size:19px">${pick.so?'Soccer':'Basketball'} ${pick.dst==='gd'?'Game Day':'whiteboard'}: which team?</b>${sameSport(pick.so).map(t=>`<button class="b gbig" data-gtm="${t.id}" data-gtd="${pick.dst}">${esc(t.name)}</button>`).join('')}<button class="b" data-gtnew="${pick.so?'soccer':'bb'}" data-gtd="${pick.dst}">+ New team</button><button class="b" data-gcx>Cancel</button></div></div>`:''}`;
-  $('#home').hidden=false;$('#home').scrollTop=0}
+  $('#home').hidden=false;$('#home').scrollTop=y}
 function selTeam(so){const T=sameSport(so),id=(S.sel||{})[so?'soccer':'bb'];return T.find(t=>t.id===id)||T[0]||null}
 /* team editor: name, color, roster, soccer field size; opened from the start page or Settings */
 let tedId=null;
